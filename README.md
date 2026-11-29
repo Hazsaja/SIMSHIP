@@ -59,8 +59,6 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 
 # PROJEKUASFPW
 
-## Lihat
-
 Untuk yang mau Compile dari source pastiin kalian di branch main dan Pull dari sini
 
 trs coba ururtan ini
