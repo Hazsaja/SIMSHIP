@@ -1523,3 +1523,13 @@ Riwayat prompt, ringkasan output, dan perubahan. Fields in English, isi bebas (I
 **Commands:** `php artisan test tests/Feature/OpnamDraftTest.php` (13/13), `php artisan test` (229/229, 1127 assertions)
 **Manual modifications:** -
 **Notes / follow-up:** Pemilik tetap diasumsikan Regina (modul PT-01/PT-02). Catatan koordinasi Rifqy untuk penulisan `SHIPS` masih berlaku.
+
+## 2026-12-05 11:18 WIB
+**Pemilik:** Rifqy
+**AI:** opencode/deepseek-v4.1-flash-free (DeepSeek V4.1 Flash Free)
+**Prompt:** "`Di user petugas terdapat fitur data kapal yang dimana tertera nama kapal hingga kepemilikannya. Namun terdapat tombol aksi riwayat. Jadi hapus saja aksi tombol riwayat tersebut`"
+**Output summary:** Menghapus kolom **AKSI** beserta tombol **Riwayat** dari daftar Data Kapal petugas (`resources/views/ships/index.blade.php`). Tombol tersebut mengarah ke `repair-history.show` yang memang hanya boleh diakses admin/direksi, sehingga tidak berguna bagi petugas. `colspan` baris kosong disesuaikan dari 5 menjadi 4. Ditambah tes regresi di `ShipManagementTest` yang memastikan halaman petugas tidak lagi memuat tautan riwayat dan kolom AKSI.
+**Files:** `resources/views/ships/index.blade.php`, `tests/Feature/ShipManagementTest.php`, `PROMPT_LOG.md`, `prompt_history.md`
+**Commands:** `php artisan test tests/Feature/ShipManagementTest.php` (14/14), `php artisan test` (230/230, 1133 assertions)
+**Manual modifications:** -
+**Notes / follow-up:** Pemilik tidak disebut eksplisit; diasumsikan Rifqy karena halaman Data Kapal petugas berada di modul master kapal (AD-02). Controller, route riwayat, dan akses admin/direksi tidak diubah.

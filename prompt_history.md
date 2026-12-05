@@ -558,3 +558,9 @@ seperti ini ga perlu lagi
 ## 2026-12-05 10:23 WIB
 
 **Regina:** Pada form tersebut terdapat case dimana saat menginput manual data kapal itu tetap harus memilih data kapal yang di dropdown? bukan kah seharusnya hanya memilih salah satu saja? yaitu petugas memilih ingin menggunakan input melalui dropdown atau manual input.
+
+---
+
+## 2026-12-05 11:18 WIB
+
+**Rifqy:** Di user petugas terdapat fitur data kapal yang dimana tertera nama kapal hingga kepemilikannya. Namun terdapat tombol aksi riwayat. Jadi hapus saja aksi tombol riwayat tersebut.
