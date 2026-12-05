@@ -397,8 +397,8 @@ test('semua langkah wizard dapat dirender', function () {
         ->assertOk()
         ->assertSee('const tanggalOpnamDariDraft = "2026-06-25"', false)
         ->assertSee('String(t.effective_from).slice(0, 10) <= tanggal', false)
-        ->assertSee('id="faktor-tambahan">1x', false)
-        ->assertDontSee('id="faktor-tambahan">Rp 0', false)
+        ->assertSee('id="subtotal">Rp 2.000', false)
+        ->assertSee('id="faktor-penyesuaian">Rp 0', false)
         ->assertSee('"name":"m\\u00b2"', false)
         ->assertDontSee('"name":"unit"', false);
 });

@@ -54,7 +54,7 @@
         <table class="opnam-table">
             <thead>
                 <tr>
-                    <th>PEKERJAAN</th><th>LOKASI</th><th>VOLUME</th><th>HARGA SATUAN</th>
+                    <th>PEKERJAAN</th><th>LOKASI</th><th>VOLUME</th><th>HARGA SATUAN</th><th>SUMBER HARGA</th>
                     <th>FAKTOR KETEBALAN</th><th>FAKTOR KOMPLEKSITAS</th><th>SUBTOTAL</th>
                 </tr>
             </thead>
@@ -64,16 +64,20 @@
                         <td>
                             <strong>{{ $item->description ?: '-' }}</strong>
                             <br><small style="color:#94a3b8;">{{ $item->tariff?->materialSpec?->name ?? '-' }}</small>
+                            @if (($item->price_source ?? 'master') === 'manual' && $item->catatan_tambahan)
+                                <br><small style="color:#92400e;">Alasan: {{ $item->catatan_tambahan }}</small>
+                            @endif
                         </td>
                         <td>{{ $item->lokasi ?? '-' }}</td>
                         <td class="angka">{{ $item->volume }} {{ $item->tariff?->unit?->name ?? '' }}</td>
                         <td class="angka">{{ $rupiah($item->unit_price) }}</td>
+                        <td>{{ ($item->price_source ?? 'master') === 'manual' ? 'Manual' : 'Master' }}</td>
                         <td class="angka">{{ $item->faktor_ketebalan ?? 1 }}x</td>
                         <td class="angka">{{ $item->faktor_kompleksitas ?? 1 }}x</td>
                         <td class="angka">{{ $rupiah($item->subtotal) }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" style="text-align:center; color:#94a3b8;">Belum ada item pekerjaan.</td></tr>
+                    <tr><td colspan="8" style="text-align:center; color:#94a3b8;">Belum ada item pekerjaan.</td></tr>
                 @endforelse
             </tbody>
         </table>
