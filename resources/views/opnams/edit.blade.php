@@ -28,7 +28,7 @@
 
     <div class="card">
         <h3 style="margin:0 0 4px;">Detail Pekerjaan</h3>
-        <p style="color:#64748b; font-size:12px; margin:0 0 16px;">Ubah atau hapus item hanya pada opnam berstatus draft. Perubahan harga satuan di master tidak memengaruhi item yang sudah tersimpan, kecuali material atau satuan diubah.</p>
+        <p style="color:#64748b; font-size:12px; margin:0 0 16px;">Ubah atau hapus item hanya pada opnam berstatus draft. Harga default berasal dari tarif master; mode manual memakai harga yang diinput Petugas untuk transaksi ini saja dan wajib disertai alasan. Perubahan tarif master tidak memengaruhi item tersimpan.</p>
 
         @forelse ($opnam->items as $item)
             @php
@@ -97,11 +97,30 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div>
+                            <label>Sumber Harga *</label>
+                            <div style="display:flex; border:1px solid #cbd5e1; border-radius:6px; overflow:hidden;">
+                                @foreach (['master' => 'Tarif Master', 'manual' => 'Input Manual'] as $nilai => $labelSumber)
+                                    <label class="harga-mode-label" style="flex:1; text-align:center; padding:8px 0; cursor:pointer; font-size:12px; font-weight:600;">
+                                        <input type="radio" name="price_source" value="{{ $nilai }}" class="harga-mode" @checked(old('price_source', $item->price_source ?? 'master') === $nilai) style="display:none;">
+                                        {{ $labelSumber }}
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                    <div class="harga-manual-wrap" style="margin-top:12px;">
+                        <div><label>Harga Satuan Manual *</label>
+                            <input type="number" name="harga_manual" class="harga-manual" step="0.01" min="0" value="{{ old('harga_manual', ($item->price_source ?? 'master') === 'manual' ? $item->unit_price : '') }}">
+                        </div>
+                        <div style="margin-top:8px;"><label>Alasan Harga Manual *</label>
+                            <textarea name="alasan_harga" class="alasan-harga" rows="2" placeholder="Wajib diisi, meski nominal sama dengan tarif master...">{{ old('alasan_harga', ($item->price_source ?? 'master') === 'manual' ? $item->catatan_tambahan : '') }}</textarea>
+                        </div>
                     </div>
                     <div style="margin-top:12px;"><label>Deskripsi Pekerjaan *</label><textarea name="description" rows="2" required>{{ old('description', $item->description) }}</textarea></div>
-                    <div style="margin-top:12px;"><label>Catatan Tambahan</label><textarea name="catatan_tambahan" rows="2">{{ old('catatan_tambahan', $item->catatan_tambahan) }}</textarea></div>
+                    <div class="catatan-tambahan-wrap" style="margin-top:12px;"><label>Catatan Tambahan</label><textarea name="catatan_tambahan" rows="2">{{ old('catatan_tambahan', $item->catatan_tambahan) }}</textarea></div>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
-                        <small style="color:#64748b;">Harga satuan tersimpan: {{ $rupiah($item->unit_price) }} &nbsp;•&nbsp; Faktor: {{ $item->faktor }}x</small>
+                        <small style="color:#64748b;">Harga satuan tersimpan: {{ $rupiah($item->unit_price) }} &nbsp;•&nbsp; Sumber: {{ ($item->price_source ?? 'master') === 'manual' ? 'Manual' : 'Master' }} &nbsp;•&nbsp; Faktor: {{ $item->faktor }}x</small>
                         <button type="submit" class="btn btn-primary">Simpan Item</button>
                     </div>
                 </form>
@@ -170,8 +189,27 @@
                     </select>
                 </div>
             </div>
+            <div style="margin-top:12px;">
+                <label>Sumber Harga *</label>
+                <div style="display:flex; border:1px solid #cbd5e1; border-radius:6px; overflow:hidden;">
+                    @foreach (['master' => 'Tarif Master', 'manual' => 'Input Manual'] as $nilai => $labelSumber)
+                        <label class="harga-mode-label" style="flex:1; text-align:center; padding:8px 0; cursor:pointer; font-size:12px; font-weight:600;">
+                            <input type="radio" name="price_source" value="{{ $nilai }}" class="harga-mode" @checked(old('price_source', 'master') === $nilai) style="display:none;">
+                            {{ $labelSumber }}
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+            <div class="harga-manual-wrap" style="margin-top:12px;">
+                <div><label>Harga Satuan Manual *</label>
+                    <input type="number" name="harga_manual" class="harga-manual" step="0.01" min="0" value="{{ old('harga_manual') }}">
+                </div>
+                <div style="margin-top:8px;"><label>Alasan Harga Manual *</label>
+                    <textarea name="alasan_harga" class="alasan-harga" rows="2" placeholder="Wajib diisi, meski nominal sama dengan tarif master...">{{ old('alasan_harga') }}</textarea>
+                </div>
+            </div>
             <div style="margin-top:12px;"><label>Deskripsi Pekerjaan *</label><textarea name="description" rows="2" required placeholder="Jelaskan lokasi dan lingkup pekerjaan...">{{ old('description') }}</textarea></div>
-            <div style="margin-top:12px;"><label>Catatan Tambahan</label><textarea name="catatan_tambahan" rows="2">{{ old('catatan_tambahan') }}</textarea></div>
+            <div class="catatan-tambahan-wrap" style="margin-top:12px;"><label>Catatan Tambahan</label><textarea name="catatan_tambahan" rows="2">{{ old('catatan_tambahan') }}</textarea></div>
             <div style="margin-top:12px;"><button type="submit" class="btn btn-primary">+ Tambah Item</button></div>
         </form>
     </div>
@@ -206,6 +244,27 @@
         };
 
         document.querySelectorAll('form').forEach((form) => {
+            const aturHarga = () => {
+                const manual = form.querySelector('input[name="price_source"]:checked')?.value === 'manual';
+                const panel = form.querySelector('.harga-manual-wrap');
+                const catatan = form.querySelector('.catatan-tambahan-wrap');
+                if (panel) panel.style.display = manual ? '' : 'none';
+                if (catatan) catatan.style.display = manual ? 'none' : '';
+                const harga = form.querySelector('.harga-manual');
+                const alasan = form.querySelector('.alasan-harga');
+                if (harga) harga.required = manual;
+                if (alasan) alasan.required = manual;
+                form.querySelectorAll('.harga-mode-label').forEach((label) => {
+                    const aktif = label.querySelector('input').checked;
+                    label.style.background = aktif ? '#dbeafe' : '#fff';
+                    label.style.color = aktif ? '#1d4ed8' : '#475569';
+                });
+            };
+            form.querySelectorAll('input[name="price_source"]').forEach((radio) => {
+                radio.addEventListener('change', aturHarga);
+            });
+            aturHarga();
+
             const material = form.querySelector('select[name="material_spec_id"]');
             const unit = form.querySelector('select[name="unit_id"]');
             if (!material || !unit) return;

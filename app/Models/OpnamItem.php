@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class OpnamItem extends Model
 {
     protected $fillable = [
-        'opnam_id', 'tariff_id', 'volume', 'unit_price', 'subtotal', 'description', 'sort_order', 'lokasi',
+        'opnam_id', 'tariff_id', 'volume', 'unit_price', 'price_source', 'subtotal', 'description', 'sort_order', 'lokasi',
         'faktor', 'ketebalan', 'kompleksitas', 'catatan_tambahan',
         'faktor_ketebalan', 'faktor_kompleksitas',
     ];

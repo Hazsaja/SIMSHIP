@@ -19,7 +19,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class OpnamController extends Controller
 {
@@ -280,13 +282,17 @@ class OpnamController extends Controller
                     'items.*.volume' => ['required', 'numeric', 'min:0'],
                     'items.*.ketebalan' => ['nullable', 'integer', 'min:0'],
                     'items.*.kompleksitas' => ['required', 'in:low,medium,high'],
+                    'items.*.price_source' => ['sometimes', 'nullable', 'in:master,manual'],
+                    'items.*.harga_manual' => ['nullable', 'numeric', 'min:0', 'decimal:2'],
+                    'items.*.alasan_harga' => ['nullable', 'string'],
                     'items.*.catatan_tambahan' => ['nullable', 'string'],
                     'items.*.description' => ['required', 'string'],
                     'items.*.uid' => ['nullable', 'string', 'max:100'],
                 ]);
 
                 $items = [];
-                foreach ($data['items'] as $item) {
+                foreach ($data['items'] as $i => $item) {
+                    $this->validasiHargaItem($item, 'items.'.$i);
                     $workType = WorkType::findOrFail($item['work_type_id']);
                     $material = MaterialSpec::findOrFail($item['material_spec_id']);
                     $unit = Unit::findOrFail($item['unit_id']);
@@ -303,10 +309,14 @@ class OpnamController extends Controller
                         ->first();
 
                     if (! $tariff) {
-                        return back()->withErrors(['items' => 'Tarif berlaku untuk kombinasi material dan satuan ini pada tanggal opnam tidak ditemukan.'])->withInput();
+                        $pesan = $this->modeHarga($item) === 'manual'
+                            ? 'Tarif master belum tersedia; harga manual tidak dapat dipakai.'
+                            : 'Tarif berlaku untuk kombinasi material dan satuan ini pada tanggal opnam tidak ditemukan.';
+
+                        return back()->withErrors(['items' => $pesan])->withInput();
                     }
 
-                    $unitPrice = (float) $tariff->price;
+                    $unitPrice = $this->unitPriceItem($item, $tariff);
                     $volume = (float) $item['volume'];
                     $kompleksitas = $item['kompleksitas'] ?? null;
                     $faktorKetebalan = $this->calculator->faktorKetebalan($item['ketebalan'] ?? null);
@@ -326,12 +336,13 @@ class OpnamController extends Controller
                         'tariff_id' => $tariff->id,
                         'volume' => $volume,
                         'unit_price' => $unitPrice,
+                        'price_source' => $this->modeHarga($item),
                         'faktor' => round($faktorKetebalan * $faktorKompleksitas, 2),
                         'faktor_ketebalan' => $faktorKetebalan,
                         'faktor_kompleksitas' => $faktorKompleksitas,
                         'ketebalan' => $item['ketebalan'] ?? null,
                         'kompleksitas' => $kompleksitas,
-                        'catatan_tambahan' => $item['catatan_tambahan'] ?? null,
+                        'catatan_tambahan' => $this->catatanItem($item),
                         'subtotal' => $subtotal,
                         'adjustment' => 0,
                         'lokasi' => $item['lokasi'] ?? null,
@@ -409,16 +420,21 @@ class OpnamController extends Controller
         $this->pastikanDraftMilikSendiri($opnam);
 
         $data = $this->validasiItem($request);
+        $this->validasiHargaItem($data, '');
         if (! $this->kombinasiValid($data)) {
             return back()->withErrors(['items' => 'Kombinasi kategori, jenis, dan material tidak valid.'])->withInput();
         }
 
         $tariff = $this->cariTarif((int) $data['material_spec_id'], (int) $data['unit_id'], $opnam->tanggal_opnam);
         if (! $tariff) {
-            return back()->withErrors(['items' => 'Tarif berlaku untuk kombinasi material dan satuan ini pada tanggal opnam tidak ditemukan.'])->withInput();
+            $pesan = $this->modeHarga($data) === 'manual'
+                ? 'Tarif master belum tersedia; harga manual tidak dapat dipakai.'
+                : 'Tarif berlaku untuk kombinasi material dan satuan ini pada tanggal opnam tidak ditemukan.';
+
+            return back()->withErrors(['items' => $pesan])->withInput();
         }
 
-        $unitPrice = (float) $tariff->price;
+        $unitPrice = $this->unitPriceItem($data, $tariff);
         $faktorKetebalan = $this->calculator->faktorKetebalan($data['ketebalan'] ?? null);
         $faktorKompleksitas = $this->calculator->faktorKompleksitas($data['kompleksitas'] ?? null);
 
@@ -427,13 +443,14 @@ class OpnamController extends Controller
             'tariff_id' => $tariff->id,
             'volume' => $data['volume'],
             'unit_price' => $unitPrice,
+            'price_source' => $this->modeHarga($data),
             'subtotal' => $this->calculator->subtotalItem($data['volume'], $unitPrice, $faktorKetebalan, $faktorKompleksitas),
             'faktor' => round($faktorKetebalan * $faktorKompleksitas, 2),
             'faktor_ketebalan' => $faktorKetebalan,
             'faktor_kompleksitas' => $faktorKompleksitas,
             'ketebalan' => $data['ketebalan'] ?? null,
             'kompleksitas' => $data['kompleksitas'] ?? 'low',
-            'catatan_tambahan' => $data['catatan_tambahan'] ?? null,
+            'catatan_tambahan' => $this->catatanItem($data),
             'description' => $data['description'],
             'sort_order' => ((int) $opnam->items()->max('sort_order')) + 1,
         ]);
@@ -449,11 +466,16 @@ class OpnamController extends Controller
         abort_unless($item->opnam_id === $opnam->id, 404);
 
         $data = $this->validasiItem($request);
+        $this->validasiHargaItem($data, '');
         if (! $this->kombinasiValid($data)) {
             return back()->withErrors(['items' => 'Kombinasi kategori, jenis, dan material tidak valid.'])->withInput();
         }
 
+        $modeHarga = $this->modeHarga($data);
+
         // BR-35: hanya material atau satuan yang diubah yang mencari tarif ulang.
+        // Untuk item manual, tariff_id tetap diperbarui sebagai pembanding,
+        // tetapi unit_price manual dipertahankan sampai Petugas mengubahnya.
         $tarifSekarang = $item->tariff;
         $gantiTarif = ! $tarifSekarang
             || (int) $data['material_spec_id'] !== (int) $tarifSekarang->material_spec_id
@@ -462,13 +484,21 @@ class OpnamController extends Controller
         if ($gantiTarif) {
             $tariff = $this->cariTarif((int) $data['material_spec_id'], (int) $data['unit_id'], $opnam->tanggal_opnam);
             if (! $tariff) {
-                return back()->withErrors(['items' => 'Tarif berlaku untuk kombinasi material dan satuan ini pada tanggal opnam tidak ditemukan.'])->withInput();
+                $pesan = $modeHarga === 'manual'
+                    ? 'Tarif master belum tersedia; harga manual tidak dapat dipakai.'
+                    : 'Tarif berlaku untuk kombinasi material dan satuan ini pada tanggal opnam tidak ditemukan.';
+
+                return back()->withErrors(['items' => $pesan])->withInput();
             }
             $tariffId = $tariff->id;
-            $unitPrice = (float) $tariff->price;
+            $unitPrice = $modeHarga === 'manual'
+                ? round((float) $data['harga_manual'], 2)
+                : (float) $tariff->price;
         } else {
             $tariffId = $item->tariff_id;
-            $unitPrice = (float) $item->unit_price;
+            $unitPrice = $modeHarga === 'manual'
+                ? round((float) $data['harga_manual'], 2)
+                : (float) $item->unit_price;
         }
 
         $faktorKetebalan = $this->calculator->faktorKetebalan($data['ketebalan'] ?? null);
@@ -477,6 +507,7 @@ class OpnamController extends Controller
         $item->update([
             'tariff_id' => $tariffId,
             'unit_price' => $unitPrice,
+            'price_source' => $modeHarga,
             'volume' => $data['volume'],
             'subtotal' => $this->calculator->subtotalItem($data['volume'], $unitPrice, $faktorKetebalan, $faktorKompleksitas),
             'faktor' => round($faktorKetebalan * $faktorKompleksitas, 2),
@@ -484,7 +515,7 @@ class OpnamController extends Controller
             'faktor_kompleksitas' => $faktorKompleksitas,
             'ketebalan' => $data['ketebalan'] ?? null,
             'kompleksitas' => $data['kompleksitas'] ?? 'low',
-            'catatan_tambahan' => $data['catatan_tambahan'] ?? null,
+            'catatan_tambahan' => $this->catatanItem($data),
             'description' => $data['description'],
         ]);
 
@@ -509,6 +540,64 @@ class OpnamController extends Controller
         return redirect()->route('petugas.opnams.edit', $opnam)->with('status', 'Item pekerjaan dihapus.');
     }
 
+    /**
+     * Sumber harga: master (tarif berlaku) atau manual (input Petugas).
+     * Nilai lama tanpa price_source dibaca sebagai master.
+     */
+    private function modeHarga(array $data): string
+    {
+        return ($data['price_source'] ?? 'master') === 'manual' ? 'manual' : 'master';
+    }
+
+    /**
+     * Harga satuan snapshot. Mode manual memakai input Petugas; tariff_id
+     * tetap disimpan dari master sebagai pembanding (tidak pernah NULL).
+     */
+    private function unitPriceItem(array $data, Tariff $tariff): float
+    {
+        return $this->modeHarga($data) === 'manual'
+            ? round((float) $data['harga_manual'], 2)
+            : (float) $tariff->price;
+    }
+
+    /**
+     * Alasan harga manual disimpan di kolom yang sudah ada, tanpa kolom baru.
+     */
+    private function catatanItem(array $data): ?string
+    {
+        if ($this->modeHarga($data) === 'manual') {
+            return $data['alasan_harga'] ?? null;
+        }
+
+        return $data['catatan_tambahan'] ?? null;
+    }
+
+    /**
+     * `required_if` tidak dapat menembus array bersarang (items.*), jadi
+     * kewajiban harga manual dan alasan divalidasi eksplisit per item.
+     */
+    private function validasiHargaItem(array $data, string $prefix): void
+    {
+        if ($this->modeHarga($data) !== 'manual') {
+            return;
+        }
+
+        $validator = Validator::make($data, [
+            'harga_manual' => ['required', 'numeric', 'min:0', 'decimal:2'],
+            'alasan_harga' => ['required', 'string'],
+        ]);
+
+        if ($validator->fails()) {
+            $pesan = [];
+            foreach ($validator->errors()->toArray() as $field => $messages) {
+                $key = $prefix === '' ? $field : $prefix.'.'.$field;
+                $pesan[$key] = $messages;
+            }
+
+            throw ValidationException::withMessages($pesan);
+        }
+    }
+
     private function validasiItem(Request $request): array
     {
         return $request->validate([
@@ -519,6 +608,9 @@ class OpnamController extends Controller
             'volume' => ['required', 'numeric', 'min:0'],
             'ketebalan' => ['nullable', 'integer', 'min:0'],
             'kompleksitas' => ['required', 'in:low,medium,high'],
+            'price_source' => ['sometimes', 'nullable', 'in:master,manual'],
+            'harga_manual' => ['nullable', 'numeric', 'min:0', 'decimal:2'],
+            'alasan_harga' => ['nullable', 'string'],
             'catatan_tambahan' => ['nullable', 'string'],
             'description' => ['required', 'string'],
         ]);
@@ -646,6 +738,7 @@ class OpnamController extends Controller
                 'tariff_id' => $item['tariff_id'],
                 'volume' => $item['volume'],
                 'unit_price' => $item['unit_price'],
+                'price_source' => $item['price_source'] ?? 'master',
                 'subtotal' => $item['subtotal'],
                 'faktor' => $item['faktor'] ?? 1,
                 'faktor_ketebalan' => $item['faktor_ketebalan'] ?? 1,

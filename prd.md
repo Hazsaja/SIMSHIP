@@ -214,7 +214,8 @@ Alur pengisian satu item:
 2. Sistem mencari tarif: baris `TARIFFS` untuk material itu dengan `effective_from` terbaru yang tidak melewati `tanggal_opnam` (BR-31).
 3. Sistem menampilkan satuan dan harga dari tarif tersebut.
 4. Petugas mengisi volume, ketebalan, kompleksitas, lokasi, dan keterangan.
-5. Sistem menampilkan pratinjau faktor dan subtotal. Item disimpan dengan `tariff_id` dan snapshot harga.
+5. Petugas memilih sumber harga: `master` (harga dari tarif berlaku) atau `manual` (harga satuan diinput untuk transaksi ini). Mode manual hanya tersedia bila tarif master berlaku ada; `tariff_id` tetap disimpan sebagai pembanding (BR-36).
+6. Sistem menampilkan pratinjau faktor dan subtotal. Item disimpan dengan `tariff_id`, `price_source`, dan snapshot harga.
 
 Aturan: BR-33, BR-34, BR-35 dan BR-28 berlaku. Jika satu material punya tarif berlaku dengan lebih dari satu satuan, Petugas memilih satuan **[REKOMENDASI]**. Mengubah tarif di master setelah item tersimpan tidak mengubah item tersebut (BR-10).
 
@@ -226,6 +227,7 @@ total_biaya   = jumlah subtotal_item semua item
 ```
 
 - `faktor_ketebalan` dan `faktor_kompleksitas` bernilai 1 bila input terkait tidak diisi. Item lama dan item tanpa faktor menghasilkan `volume x unit_price`, sama seperti sebelum penambahan ini.
+- `unit_price` dapat berasal dari tarif master (`price_source = master`) atau dari input Petugas per item (`price_source = manual`, maksimal 2 desimal). Alasan harga manual wajib diisi di `catatan_tambahan` meski nominalnya sama dengan tarif; snapshot tidak dihitung ulang dari master (BR-36).
 - Pembulatan **[TERBUKA]**, Bagian 9 no. 21. Default sementara: `subtotal_item` dibulatkan 2 desimal dan `total_biaya` adalah jumlah dari nilai yang sudah dibulatkan.
 - Contoh (angka ilustrasi): volume 10, `unit_price` 100.000, faktor ketebalan 1,2, faktor kompleksitas 1,1 menghasilkan `subtotal` 1.320.000.
 - Sumber nilai faktor **[TERBUKA]**, Bagian 9 no. 14, 19, 20, 23. Sampai diputuskan, modul Opnam memakai konfigurasi milik sendiri (`config/opnam.php`) yang memetakan input ketebalan dan tingkat kompleksitas ke faktor. Isi awal konfigurasi kosong, sehingga semua faktor bernilai 1. Jika master faktor disediakan kemudian, sumber nilai berpindah ke master itu tanpa mengubah kolom di `OPNAM_ITEMS`.
@@ -386,6 +388,7 @@ Transisi yang tidak tercantum tidak diizinkan.
 | BR-33 | Material tanpa tarif berlaku pada `tanggal_opnam`: item tidak dapat disimpan dan harga tidak diisi nol **[REKOMENDASI]**. |
 | BR-34 | Kategori, jenis pekerjaan, dan material pada item ditelusuri dari `tariff_id` dan tidak disimpan ulang di `OPNAM_ITEMS`. |
 | BR-35 | Mengubah material pada item mencari ulang tarif dan memperbarui `unit_price`. Mengubah hanya volume atau faktor tidak mengubah `unit_price` **[REKOMENDASI]**. |
+| BR-36 | Petugas dapat menginput manual `unit_price` per item sebagai alternatif tarif master, hanya untuk transaksi opnam terkait dan disimpan sebagai snapshot; tidak membuat atau mengubah `TARIFFS`. Mode manual hanya tersedia bila tarif master berlaku ada, `tariff_id` tetap disimpan sebagai pembanding, dan alasan wajib diisi meski nominal sama dengan tarif **[Perlu konfirmasi tim]**. |
 
 ---
 
@@ -474,6 +477,7 @@ Berikut hal yang dibutuhkan PRD tetapi belum ada di ERD. Menurut keputusan, PRD 
 | 3 | `OPNAMS.jenis_kapal` string nullable | Opnam perlu mencatat jenis kapal. Disimpan di `OPNAMS` sebagai nilai saat opnam supaya tabel `SHIPS` tidak berubah | Perlu konfirmasi, daftar nilai **[TERBUKA]**, lihat Bagian 9 no. 18 |
 | 4 | `OPNAM_ITEMS.ketebalan` decimal nullable; `OPNAM_ITEMS.kompleksitas` string nullable; `OPNAM_ITEMS.faktor_ketebalan` dan `faktor_kompleksitas` decimal default 1 (snapshot) | Perhitungan ketebalan pelat dan kompleksitas pekerjaan butuh tempat input dan hasil di item opnam, tanpa mengubah `TARIFFS` | **[TERBUKA]**, lihat Bagian 9 no. 14, 19, 20, 23 |
 | 5 | Kolom pekerjaan tambahan permintaan client di `OPNAM_ITEMS` atau `OPNAMS` | Permintaan client | **[TERBUKA]**, lihat Bagian 9 no. 22 |
+| 6 | `OPNAM_ITEMS.price_source` (`master`/`manual`, default `master`) | Harga satuan manual per item tanpa mengubah `TARIFFS`; `unit_price` tetap snapshot, `tariff_id` tetap NOT NULL sebagai pembanding | **Perlu konfirmasi tim** (keputusan Pemilik 2026-12-05, sudah dikerjakan di modul opnam) |
 
 Tidak ada tabel baru. Alasan penolakan, catatan pengembalian, dan riwayat revisi invoice memakai tabel yang sudah ada.
 
@@ -573,7 +577,7 @@ Agent harus bertanya sebelum mengerjakan bagian terkait.
 | DB-07 | MATERIAL_SPECS | Anisa | Selesai | Seeder master idempotent terintegrasi setelah WorkTypeSeeder; 271 MaterialSpec aktif pada 30 WorkType; tanpa soft-deleted, duplikat, atau orphan; MaterialSpecTest 13/13 lulus. |
 | DB-08 | TARIFFS | Anisa | Dikerjakan | Implementasi TariffSeeder selesai dan idempotent; 81 tarif dibuat dengan `effective_from=2019-01-01`. Data tarif masih parsial: 403 nilai tertunda karena pemetaan MaterialSpec/Unit belum dapat dipastikan. Rincian di prompt_history_anisa.md. |
 | DB-09 | OPNAMS | Regina | Selesai | Migrasi & model: `tanggal_opnam`, `catatan`, `total_biaya`, 7 konstanta status. `jenis_kapal` tersalin dari `SHIPS` saat simpan draft; `lokasi` & `adjustment_amount` di luar ERD (permintaan 2026-11-25). |
-| DB-10 | OPNAM_ITEMS | Regina | Selesai | `lokasi`, `faktor`, `ketebalan`, `kompleksitas`, `catatan_tambahan`; snapshot `unit_price`/`subtotal` diuji kebal terhadap perubahan tarif. |
+| DB-10 | OPNAM_ITEMS | Regina | Selesai | `lokasi`, `faktor`, `ketebalan`, `kompleksitas`, `catatan_tambahan`; snapshot `unit_price`/`subtotal` diuji kebal terhadap perubahan tarif. `price_source` (`master`/`manual`) ditambahkan 2026-12-05; `tariff_id` tetap NOT NULL; backfill data lama `master` hanya bila snapshot sama dengan tarif. Perlu konfirmasi tim. |
 | DB-11 | OPNAM_ATTACHMENTS | Regina | Selesai | Migrasi & model: `keterangan`, `file_size` = `integer` (byte); terverifikasi via `db:table`. |
 | DB-12 | STATUS_HISTORIES | Hazel | Selesai | Pemilik tunggal diputuskan 2026-11-26; struktur tidak diubah, dipakai opnam dan tagihan. |
 | DB-13 | BILLINGS | Hazel | Selesai | Dibuat otomatis saat AD-08, nomor `BLG-{id}`. |
@@ -593,9 +597,9 @@ Agent harus bertanya sebelum mengerjakan bagian terkait.
 | UC-U5 | Melihat dan Mengubah Profil | Halvina | Belum | Profil untuk ketiga role. |
 | PT-01 | Mencatat Opnam Pekerjaan | Regina | Selesai | Wizard 5 langkah; langkah 1 wajib kapal/tanggal/`lokasi` (2 dock tanpa placeholder); catatan tidak ditampilkan (kolom tetap); `jenis_kapal` tersalin dari `SHIPS`. |
 | PT-02 | Memilih Data Kapal | Regina | Selesai | Kapal wajib (BR-11); input gabungan: pilih master `SHIPS` (pemilik/lambung terisi otomatis) atau isi manual; kapal baru dibuat di `SHIPS` saat draft disimpan (keputusan Pemilik 2026-12-05). |
-| PT-03 | Menambahkan Detail Pekerjaan | Regina | Selesai | Item draft dapat ditambah, diubah, dan dihapus oleh pemiliknya; `unit_price` dicari ulang hanya bila material/satuan diubah (BR-35). |
+| PT-03 | Menambahkan Detail Pekerjaan | Regina | Selesai | Item draft dapat ditambah, diubah, dan dihapus oleh pemiliknya; `unit_price` dicari ulang hanya bila material/satuan diubah (BR-35). Sumber harga per item `master`/`manual`; manual hanya jika tarif tersedia, alasan wajib di `catatan_tambahan`, `tariff_id` tetap pembanding. |
 | PT-04 | Mengunggah Foto/Bukti Pekerjaan | Regina | Selesai | Upload per item via UID (`bukti[uid][]`); JPG/PNG/PDF ≤10 MB; format, ukuran, dan disk dari `config/opnam.php`. |
-| PT-05 | Melihat Perhitungan Biaya | Regina | Selesai | `subtotal = volume × unit_price × faktor`; ketebalan 1x, kompleksitas low 1,00x / medium 1,10x / high 1,15x; `total_biaya = Σsubtotal + adjustment_amount`; pembulatan 2 desimal; snapshot beku. |
+| PT-05 | Melihat Perhitungan Biaya | Regina | Selesai | `subtotal = volume × unit_price × faktor`; `unit_price` dari tarif master atau input manual per item (maks. 2 desimal); ketebalan 1x, kompleksitas low 1,00x / medium 1,10x / high 1,15x; `total_biaya = Σsubtotal + adjustment_amount`; pembulatan 2 desimal; snapshot beku. |
 | PT-06 | Menyimpan Draft Opnam | Regina | Selesai | Nomor `OPN-{tahun}-{3 digit}` via `OpnamNumberGenerator` dalam transaksi dengan kunci baris; status persis `draft`. |
 | PT-07 | Mengajukan Opnam untuk Review | Di luar tupoksi | Belum | Lihat 10.5 |
 | PT-08 | Melihat Status Pengajuan | Regina | Selesai | Opname Saya: hanya opnam milik petugas login; pencarian, filter status/tanggal, paginasi (BR-27). |
