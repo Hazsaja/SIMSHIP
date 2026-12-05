@@ -46,7 +46,6 @@
                         <th>NOMOR LAMBUNG</th>
                         <th>JENIS</th>
                         <th>PEMILIK</th>
-                        <th>AKSI</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -56,15 +55,10 @@
                             <td>{{ $ship->hull_number }}</td>
                             <td>{{ $ship->jenis_kapal ?: '-' }}</td>
                             <td>{{ $ship->owner?->name ?? '-' }}</td>
-                            <td>
-                                <div class="actions">
-                                    <a href="{{ route('repair-history.show', $ship) }}" class="btn btn-light btn-sm">Riwayat</a>
-                                </div>
-                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="empty">Belum ada data kapal.</td>
+                            <td colspan="4" class="empty">Belum ada data kapal.</td>
                         </tr>
                     @endforelse
                 </tbody>

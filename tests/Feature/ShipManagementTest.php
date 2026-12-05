@@ -202,6 +202,26 @@ test('petugas tidak boleh mengakses pengelolaan kapal', function () {
         ->assertForbidden();
 });
 
+test('daftar kapal petugas tidak menampilkan aksi riwayat', function () {
+    $petugas = buatPetugasKapal();
+    $owner = Owner::create(['name' => 'PT Petugas Kapal']);
+    $ship = Ship::create([
+        'owner_id' => $owner->id,
+        'name' => 'KM Petugas',
+        'hull_number' => 'HULL-PETUGAS-1',
+        'jenis_kapal' => 'Barge',
+    ]);
+
+    $this->actingAs($petugas)
+        ->get(route('petugas.ships.index'))
+        ->assertOk()
+        ->assertSee('KM Petugas')
+        ->assertSee('HULL-PETUGAS-1')
+        ->assertSee('PT Petugas Kapal')
+        ->assertDontSee(route('repair-history.show', $ship))
+        ->assertDontSee('AKSI');
+});
+
 test('jenis kapal memakai daftar pilihan tetap', function () {
     $admin = buatAdminKapal();
     $owner = Owner::create(['name' => 'PT Daftar Jenis']);

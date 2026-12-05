@@ -112,6 +112,128 @@ test('wizard menyimpan draft dengan status draft dan snapshot biaya', function (
         ->and($item->catatan_tambahan)->toBe('Mohon lengkapi foto kondisi pelat.');
 });
 
+test('langkah 1 menerima kapal baru yang belum ada di master', function () {
+    $data = siapkanDataOpnam();
+    $this->actingAs($data['petugas']);
+
+    // Halaman menampilkan input gabungan, bukan dropdown kapal.
+    $this->get(route('petugas.opnams.create'))
+        ->assertOk()
+        ->assertSee('id="pilih-kapal"', false)
+        ->assertSee('list="daftar-kapal"', false)
+        ->assertSee('name="new_ship[name]"', false)
+        ->assertSee('name="new_ship[owner_id]"', false);
+
+    $this->post(route('petugas.opnams.store-step'), [
+        'step' => 1,
+        'new_ship' => [
+            'name' => 'KM Bahari Baru',
+            'hull_number' => 'BB-9999',
+            'owner_id' => $data['ship']->owner_id,
+            'jenis_kapal' => 'Tugboat',
+        ],
+        'tanggal_opnam' => '2026-06-25',
+        'lokasi' => 'Dock 01 — Graving Dock',
+    ])->assertRedirect(route('petugas.opnams.create', ['step' => 2]));
+
+    $this->get(route('petugas.opnams.create', ['step' => 5]))
+        ->assertOk()
+        ->assertSee('KM Bahari Baru')
+        ->assertSee('BB-9999')
+        ->assertSee('PT Bahari Sentosa')
+        ->assertSee('Tugboat');
+
+    $this->post(route('petugas.opnams.store-step'), [
+        'step' => 2,
+        'items' => [[
+            'uid' => 'item-baru',
+            'work_category_id' => $data['category']->id,
+            'work_type_id' => $data['type']->id,
+            'material_spec_id' => $data['material']->id,
+            'unit_id' => $data['unit']->id,
+            'volume' => 1,
+            'kompleksitas' => 'low',
+            'description' => 'Inspeksi kapal baru',
+        ]],
+    ]);
+    $this->post(route('petugas.opnams.store-step'), ['step' => 3]);
+    $this->post(route('petugas.opnams.store-step'), ['step' => 4]);
+    $this->post(route('petugas.opnams.store-step'), ['step' => 5]);
+
+    $ship = Ship::where('hull_number', 'BB-9999')->firstOrFail();
+    $opnam = Opnam::firstOrFail();
+
+    expect($ship->name)->toBe('KM Bahari Baru')
+        ->and($ship->owner_id)->toBe($data['ship']->owner_id)
+        ->and($ship->jenis_kapal)->toBe('Tugboat')
+        ->and($opnam->ship_id)->toBe($ship->id)
+        ->and($opnam->jenis_kapal)->toBe('Tugboat');
+});
+
+test('mode data master dan input manual saling eksklusif', function () {
+    $data = siapkanDataOpnam();
+    $this->actingAs($data['petugas']);
+
+    $this->get(route('petugas.opnams.create'))
+        ->assertOk()
+        ->assertSee('name="ship_mode" value="master"', false)
+        ->assertSee('name="ship_mode" value="manual"', false);
+
+    // Mode master wajib memilih kapal, walau isian manual lengkap.
+    $this->post(route('petugas.opnams.store-step'), [
+        'step' => 1,
+        'ship_mode' => 'master',
+        'new_ship' => [
+            'name' => 'KM Tidak Dipakai',
+            'hull_number' => 'TD-0001',
+            'owner_id' => $data['ship']->owner_id,
+        ],
+        'tanggal_opnam' => '2026-06-25',
+        'lokasi' => 'Dock 01 — Graving Dock',
+    ])->assertSessionHasErrors('ship_id');
+
+    // Mode manual tidak membutuhkan pilihan kapal dari dropdown.
+    $this->post(route('petugas.opnams.store-step'), [
+        'step' => 1,
+        'ship_mode' => 'manual',
+        'new_ship' => [
+            'name' => 'KM Manual Saja',
+            'hull_number' => 'MS-0001',
+            'owner_id' => $data['ship']->owner_id,
+            'jenis_kapal' => 'Ferry',
+        ],
+        'tanggal_opnam' => '2026-06-25',
+        'lokasi' => 'Dock 01 — Graving Dock',
+    ])->assertRedirect(route('petugas.opnams.create', ['step' => 2]));
+
+    expect(Ship::where('hull_number', 'MS-0001')->exists())->toBeFalse();
+});
+
+test('kapal manual wajib lengkap dan nomor lambungnya unik', function () {
+    $data = siapkanDataOpnam();
+    $this->actingAs($data['petugas']);
+
+    $this->post(route('petugas.opnams.store-step'), [
+        'step' => 1,
+        'new_ship' => [],
+        'tanggal_opnam' => '2026-06-25',
+        'lokasi' => 'Dock 01 — Graving Dock',
+    ])->assertSessionHasErrors(['new_ship.name', 'new_ship.hull_number', 'new_ship.owner_id']);
+
+    $this->post(route('petugas.opnams.store-step'), [
+        'step' => 1,
+        'new_ship' => [
+            'name' => 'KM Duplikat',
+            'hull_number' => $data['ship']->hull_number,
+            'owner_id' => $data['ship']->owner_id,
+        ],
+        'tanggal_opnam' => '2026-06-25',
+        'lokasi' => 'Dock 01 — Graving Dock',
+    ])->assertSessionHasErrors('new_ship.hull_number');
+
+    expect(Ship::count())->toBe(1);
+});
+
 test('faktor tersimpan sebagai snapshot dan tidak berubah saat konfigurasi diubah', function () {
     config()->set('opnam.faktor_ketebalan.12', 1.2);
     config()->set('opnam.faktor_kompleksitas.high', 1.1);

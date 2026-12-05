@@ -55,7 +55,7 @@ Urutan pengerjaan:
 | UC-U4 | Melihat Dashboard | Halvina | Belum | |
 | UC-U5 | Melihat dan Mengubah Profil | Halvina | Belum | Profil untuk ketiga role. |
 | PT-01 | Mencatat Opnam Pekerjaan | Regina | Selesai | Wizard 5 langkah; langkah 1 wajib kapal/tanggal/`lokasi` (2 dock tanpa placeholder); catatan tidak ditampilkan (kolom tetap); `jenis_kapal` tersalin dari `SHIPS`. |
-| PT-02 | Memilih Data Kapal | Regina | Selesai | Kapal wajib (BR-11); pemilik dan nomor lambung terisi otomatis. |
+| PT-02 | Memilih Data Kapal | Regina | Selesai | Kapal wajib (BR-11); input gabungan: pilih master `SHIPS` (pemilik/lambung terisi otomatis) atau isi manual; kapal baru dibuat di `SHIPS` saat draft disimpan (keputusan Pemilik 2026-12-05). |
 | PT-03 | Menambahkan Detail Pekerjaan | Regina | Selesai | Item draft dapat ditambah, diubah, dan dihapus oleh pemiliknya; `unit_price` dicari ulang hanya bila material/satuan diubah (BR-35). |
 | PT-04 | Mengunggah Foto/Bukti Pekerjaan | Regina | Selesai | Upload per item via UID (`bukti[uid][]`); JPG/PNG/PDF ≤10 MB; format, ukuran, dan disk dari `config/opnam.php`. |
 | PT-05 | Melihat Perhitungan Biaya | Regina | Selesai | `subtotal = volume × unit_price × faktor`; ketebalan 1x, kompleksitas low 1,00x / medium 1,10x / high 1,15x; `total_biaya = Σsubtotal + adjustment_amount`; pembulatan 2 desimal; snapshot beku. |
