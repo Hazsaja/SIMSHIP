@@ -546,3 +546,15 @@ seperti ini ga perlu lagi
 ## 2026-11-27 22:11 WIB
 
 **Regina:** jalankan
+
+---
+
+## 2026-12-05 10:05 WIB
+
+**Regina:** Pada user petugas pada form pembuatan opname di tahap 1 di data kapal. Pada form data kapal tersebut diubah menjadi input gabungan yang dimana sebelumnya adalah berupa dropdown. Alasan mengubah menjadi gabungan agar data master yang sudah tersedia dapat dipilih melalui dropdown, sedangkan data kapal yang tidak tersedia pada data master dapat melakukan input manual.
+
+---
+
+## 2026-12-05 10:23 WIB
+
+**Regina:** Pada form tersebut terdapat case dimana saat menginput manual data kapal itu tetap harus memilih data kapal yang di dropdown? bukan kah seharusnya hanya memilih salah satu saja? yaitu petugas memilih ingin menggunakan input melalui dropdown atau manual input.

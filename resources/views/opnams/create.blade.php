@@ -6,9 +6,41 @@
 @section('content')
     @php
         $steps = [1 => 'Informasi Kapal', 2 => 'Detail Pekerjaan', 3 => 'Estimasi Biaya', 4 => 'Bukti Pekerjaan', 5 => 'Final Review'];
-        $shipSatu = $ships->firstWhere('id', $draft['ship_id'] ?? null);
+        $shipDraft = $shipDraft ?? null;
         $rupiah = fn ($n) => 'Rp '.number_format((float) $n, 0, ',', '.');
         $subtotalDraft = collect($draft['items'] ?? [])->sum('subtotal');
+
+        // Setelah validasi gagal, old input adalah sumber kebenaran. Tanpa old
+        // input, pakai draft sesi supaya pilihan kapal tetap tampil saat
+        // Petugas kembali ke langkah 1. Old input dari langkah lain diabaikan
+        // untuk data kapal.
+        $oldKapal = session()->hasOldInput('ship_mode')
+            || session()->hasOldInput('ship_id')
+            || session()->hasOldInput('new_ship');
+        $shipIdTerpilih = $oldKapal
+            ? (string) old('ship_id', '')
+            : (string) ($draft['ship_id'] ?? '');
+        $comboKapal = $oldKapal
+            ? (string) old('kapal_label', '')
+            : ($shipDraft
+                ? trim(($shipDraft['name'] ?? '').(($shipDraft['hull_number'] ?? '') !== '' ? ' — '.$shipDraft['hull_number'] : ''))
+                : '');
+        $shipNameValue = $oldKapal ? (string) old('new_ship.name', '') : (string) ($shipDraft['name'] ?? '');
+        $shipHullValue = $oldKapal ? (string) old('new_ship.hull_number', '') : (string) ($shipDraft['hull_number'] ?? '');
+        $shipOwnerValue = $oldKapal ? (string) old('new_ship.owner_id', '') : (string) ($shipDraft['owner_id'] ?? '');
+        $shipJenisValue = $oldKapal ? (string) old('new_ship.jenis_kapal', '') : (string) ($shipDraft['jenis_kapal'] ?? '');
+
+        $modeAwal = $oldKapal
+            ? (string) old('ship_mode', old('ship_id') ? 'master' : 'manual')
+            : (($shipDraft !== null && ($shipDraft['id'] ?? null) === null) ? 'manual' : 'master');
+        if (! in_array($modeAwal, ['master', 'manual'], true)) {
+            $modeAwal = 'master';
+        }
+
+        $daftarJenisKapal = $jenisKapalOptions ?? config('opnam.jenis_kapal', []);
+        if ($shipJenisValue !== '' && ! in_array($shipJenisValue, $daftarJenisKapal, true)) {
+            $daftarJenisKapal[] = $shipJenisValue;
+        }
     @endphp
 
     <style>
@@ -51,21 +83,60 @@
                 @if ($step === 1)
                     <div class="card">
                         <h3 style="margin:0 0 4px;">01 &nbsp; Informasi Kapal</h3>
-                        <p style="color:#64748b; font-size:12px; margin:0 0 16px;">Pilih kapal terdaftar untuk mengisi data secara otomatis.</p>
+                        <p style="color:#64748b; font-size:12px; margin:0 0 16px;">Pilih salah satu: cari kapal terdaftar, atau isi data kapal secara manual.</p>
                         <div style="margin-bottom:14px;">
-                            <label>Pilih Kapal *</label>
-                            <select id="pilih-kapal" name="ship_id" required>
-                                <option value="">-- Pilih Kapal --</option>
-                                @foreach ($ships as $ship)
-                                    <option value="{{ $ship->id }}" @selected((string) ($draft['ship_id'] ?? '') === (string) $ship->id)>{{ $ship->name }} — {{ $ship->hull_number }}</option>
-                                @endforeach
-                            </select>
+                            <label>Data Kapal *</label>
+                            <div style="display:flex; gap:18px; flex-wrap:wrap; margin-top:6px;">
+                                <label style="display:flex; align-items:center; gap:6px; font-weight:600; cursor:pointer;">
+                                    <input type="radio" name="ship_mode" value="master" @checked($modeAwal === 'master')> Pilih dari data master
+                                </label>
+                                <label style="display:flex; align-items:center; gap:6px; font-weight:600; cursor:pointer;">
+                                    <input type="radio" name="ship_mode" value="manual" @checked($modeAwal === 'manual')> Input manual
+                                </label>
+                            </div>
                         </div>
-                        <div class="grid">
-                            <div><label>Nama Kapal</label><input type="text" id="ship-name" readonly value="{{ $shipSatu?->name ?? '' }}"></div>
-                            <div><label>Nomor Lambung</label><input type="text" id="ship-hull" readonly value="{{ $shipSatu?->hull_number ?? '' }}"></div>
-                            <div><label>Pemilik Kapal</label><input type="text" id="ship-owner" readonly value="{{ $shipSatu?->owner?->name ?? '' }}"></div>
-                            <div><label>Jenis Kapal</label><input type="text" id="ship-type" readonly value="{{ $shipSatu?->jenis_kapal ?? '' }}"></div>
+
+                        <div id="ship-master-panel" @if ($modeAwal === 'manual') style="display:none" @endif>
+                            <label for="pilih-kapal">Cari / Pilih Kapal *</label>
+                            <input id="pilih-kapal" type="text" name="kapal_label" list="daftar-kapal" autocomplete="off"
+                                placeholder="Ketik atau pilih nama kapal..." value="{{ $comboKapal }}"
+                                @required($modeAwal === 'master') @disabled($modeAwal === 'manual')>
+                            <datalist id="daftar-kapal">
+                                @foreach ($ships as $ship)
+                                    <option value="{{ $ship->name }} — {{ $ship->hull_number }}"></option>
+                                @endforeach
+                            </datalist>
+                            <input type="hidden" name="ship_id" id="ship-id" value="{{ $shipIdTerpilih }}">
+                            <small style="color:#64748b;">Pilih kapal dari data master agar data kapal terisi otomatis.</small>
+                            <div id="ship-master-hint" style="display:none; color:#b45309; font-size:12px; margin-top:6px;"></div>
+                        </div>
+
+                        <div id="ship-manual-panel" @if ($modeAwal === 'master') style="display:none" @endif>
+                            <div class="grid">
+                                <div><label for="ship-name">Nama Kapal *</label><input type="text" id="ship-name" name="new_ship[name]" maxlength="255" value="{{ $shipNameValue }}" @required($modeAwal === 'manual') @disabled($modeAwal === 'master')></div>
+                                <div><label for="ship-hull">Nomor Lambung *</label><input type="text" id="ship-hull" name="new_ship[hull_number]" maxlength="255" value="{{ $shipHullValue }}" @required($modeAwal === 'manual') @disabled($modeAwal === 'master')></div>
+                                <div><label for="ship-owner">Pemilik Kapal *</label>
+                                    <select id="ship-owner" name="new_ship[owner_id]" @required($modeAwal === 'manual') @disabled($modeAwal === 'master')>
+                                        <option value="">-- Pilih Pemilik --</option>
+                                        @foreach ($owners as $owner)
+                                            <option value="{{ $owner->id }}" @selected($shipOwnerValue === (string) $owner->id)>{{ $owner->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @if ($owners->isEmpty())
+                                        <small style="color:#b91c1c;">Belum ada pemilik. Tambahkan pemilik terlebih dahulu melalui menu Data Kapal.</small>
+                                    @endif
+                                </div>
+                                <div><label for="ship-type">Jenis Kapal</label>
+                                    <select id="ship-type" name="new_ship[jenis_kapal]" @disabled($modeAwal === 'master')>
+                                        <option value="">-- Pilih Jenis --</option>
+                                        @foreach ($daftarJenisKapal as $jenis)
+                                            <option value="{{ $jenis }}" @selected($shipJenisValue === (string) $jenis)>{{ $jenis }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="grid" style="margin-top:12px;">
                             <div><label>Lokasi Pekerjaan *</label>
                                 <select name="lokasi" required>
                                     <option value="Dock 01 — Graving Dock" @selected(old('lokasi', $draft['lokasi'] ?? '') === 'Dock 01 — Graving Dock')>Dock 01 — Graving Dock</option>
@@ -75,7 +146,7 @@
                             <div><label>Tanggal Opname *</label><input type="date" name="tanggal_opnam" required value="{{ old('tanggal_opnam', $draft['tanggal_opnam'] ?? '') }}"></div>
                         </div>
                         <div style="margin-top:12px;"><label>Catatan (opsional)</label><textarea name="catatan" rows="2" placeholder="Tambahkan catatan umum untuk opnam ini...">{{ old('catatan', $draft['catatan'] ?? '') }}</textarea></div>
-                        <div class="info">🔒 Informasi kapal diisi otomatis dari data master dan tidak dapat diubah.</div>
+                        <div class="info">ℹ️ Mode data master mengisi data kapal otomatis. Mode input manual dipakai untuk kapal yang belum terdaftar; kapal baru ditambahkan ke data master saat draft disimpan.</div>
                     </div>
                 @elseif ($step === 2)
                     <div class="card">
@@ -143,10 +214,10 @@
                         <div class="card" style="background:#fff;">
                             <div style="display:flex; justify-content:space-between;"><strong>Informasi Kapal</strong><a href="{{ route('petugas.opnams.create', ['step' => 1]) }}">Ubah</a></div>
                             <div class="grid" style="margin-top:10px;">
-                                <div><small style="color:#64748b;">Nama Kapal</small><br><strong>{{ $shipSatu?->name ?? '-' }}</strong></div>
-                                <div><small style="color:#64748b;">Nomor Lambung</small><br><strong>{{ $shipSatu?->hull_number ?? '-' }}</strong></div>
-                                <div><small style="color:#64748b;">Pemilik</small><br><strong>{{ $shipSatu?->owner?->name ?? '-' }}</strong></div>
-                                <div><small style="color:#64748b;">Jenis Kapal</small><br><strong>{{ $shipSatu?->jenis_kapal ?? '-' }}</strong></div>
+                                <div><small style="color:#64748b;">Nama Kapal</small><br><strong>{{ $shipDraft['name'] ?? '-' }}</strong></div>
+                                <div><small style="color:#64748b;">Nomor Lambung</small><br><strong>{{ $shipDraft['hull_number'] ?? '-' }}</strong></div>
+                                <div><small style="color:#64748b;">Pemilik</small><br><strong>{{ $shipDraft['owner_name'] ?? '-' }}</strong></div>
+                                <div><small style="color:#64748b;">Jenis Kapal</small><br><strong>{{ $shipDraft['jenis_kapal'] ?? '-' }}</strong></div>
                                 <div><small style="color:#64748b;">Lokasi Pekerjaan</small><br><strong>{{ $draft['lokasi'] ?? '-' }}</strong></div>
                                 <div><small style="color:#64748b;">Tanggal Opname</small><br><strong>{{ $draft['tanggal_opnam'] ?? '-' }}</strong></div>
                                 <div><small style="color:#64748b;">Catatan</small><br><strong>{{ $draft['catatan'] ?? '-' }}</strong></div>
@@ -195,7 +266,7 @@
 
 @push('scripts')
     @php
-        $shipJson = $ships->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'hull' => $s->hull_number, 'owner' => $s->owner?->name ?? '', 'type' => $s->jenis_kapal ?? ''])->values();
+        $shipJson = $ships->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'hull' => $s->hull_number, 'owner_id' => $s->owner_id, 'owner' => $s->owner?->name ?? '', 'type' => $s->jenis_kapal ?? ''])->values();
         $categoryJson = $categories->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])->values();
         $typeJson = $workTypes->map(fn ($t) => ['id' => $t->id, 'category' => $t->work_category_id, 'name' => $t->name])->values();
         $materialJson = $materialSpecs->map(fn ($m) => ['id' => $m->id, 'type' => $m->work_type_id, 'name' => $m->name])->values();
@@ -249,14 +320,94 @@
                 .join('');
         };
 
-        const shipSelect = document.getElementById('pilih-kapal');
-        if (shipSelect) {
-            shipSelect.addEventListener('change', () => {
-                const ship = ships.find((s) => String(s.id) === shipSelect.value);
-                document.getElementById('ship-name').value = ship ? ship.name : '';
-                document.getElementById('ship-hull').value = ship ? ship.hull : '';
-                document.getElementById('ship-owner').value = ship ? ship.owner : '';
-                document.getElementById('ship-type').value = ship ? ship.type : '';
+        // Mode kapal: Petugas memilih salah satu, cari dari data master atau
+        // input manual. Hanya panel yang aktif yang ikut divalidasi/dikirim.
+        const shipCombo = document.getElementById('pilih-kapal');
+        if (shipCombo) {
+            const shipIdInput = document.getElementById('ship-id');
+            const shipNameInput = document.getElementById('ship-name');
+            const shipHullInput = document.getElementById('ship-hull');
+            const shipOwnerInput = document.getElementById('ship-owner');
+            const shipTypeInput = document.getElementById('ship-type');
+            const masterPanel = document.getElementById('ship-master-panel');
+            const manualPanel = document.getElementById('ship-manual-panel');
+            const masterHint = document.getElementById('ship-master-hint');
+            const modeRadios = document.querySelectorAll('input[name="ship_mode"]');
+            const labelKapal = (ship) => `${ship.name} — ${ship.hull}`;
+
+            const cariKapal = (teks) => {
+                const cari = String(teks || '').trim().toLowerCase();
+                if (!cari) return null;
+
+                const persis = ships.find((ship) => labelKapal(ship).toLowerCase() === cari);
+                if (persis) return persis;
+
+                const namaSama = ships.filter((ship) => String(ship.name).toLowerCase() === cari);
+                return namaSama.length === 1 ? namaSama[0] : null;
+            };
+
+            const aturMode = (mode) => {
+                const manual = mode === 'manual';
+
+                masterPanel.style.display = manual ? 'none' : '';
+                manualPanel.style.display = manual ? '' : 'none';
+
+                shipCombo.disabled = manual;
+                shipCombo.required = !manual;
+
+                shipNameInput.disabled = !manual;
+                shipHullInput.disabled = !manual;
+                shipOwnerInput.disabled = !manual;
+                shipTypeInput.disabled = !manual;
+                shipNameInput.required = manual;
+                shipHullInput.required = manual;
+                shipOwnerInput.required = manual;
+
+                if (manual) {
+                    shipIdInput.value = '';
+                    masterHint.style.display = 'none';
+                }
+            };
+
+            const periksaKapalMaster = () => {
+                const ship = cariKapal(shipCombo.value);
+                shipIdInput.value = ship ? ship.id : '';
+
+                if (shipCombo.value.trim() !== '' && !ship) {
+                    masterHint.textContent = 'Kapal tidak ditemukan di data master. Pilih "Input manual" untuk mengisi data kapal baru.';
+                    masterHint.style.display = '';
+                } else {
+                    masterHint.style.display = 'none';
+                }
+            };
+
+            const modeAwalTampil = document.querySelector('input[name="ship_mode"]:checked')?.value || 'master';
+            aturMode(modeAwalTampil);
+
+            if (modeAwalTampil === 'master' && !shipIdInput.value && shipCombo.value.trim() !== '') {
+                periksaKapalMaster();
+            }
+
+            modeRadios.forEach((radio) => {
+                radio.addEventListener('change', () => {
+                    if (!radio.checked) return;
+
+                    const cocok = cariKapal(shipCombo.value);
+                    aturMode(radio.value);
+
+                    if (radio.value === 'manual' && !shipNameInput.value) {
+                        shipNameInput.value = cocok ? cocok.name : shipCombo.value.trim();
+                    }
+
+                    if (radio.value === 'master') {
+                        periksaKapalMaster();
+                    }
+                });
+            });
+
+            shipCombo.addEventListener('input', () => {
+                if (shipCombo.disabled) return;
+                periksaKapalMaster();
             });
         }
 

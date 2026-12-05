@@ -1503,3 +1503,23 @@ Riwayat prompt, ringkasan output, dan perubahan. Fields in English, isi bebas (I
 **Commands:** `/Applications/MAMP/bin/php/php8.5.2/bin/php artisan test` (172/172), `sqlite3 -readonly ~/.local/share/opencode/opencode.db` untuk timestamp asli prompt.
 **Manual modifications:** -
 **Notes / follow-up:** Mode: Build. Timestamp memakai waktu kirim asli dari data sesi OpenCode. Sesuai instruksi Pemilik, `AGENTS.md` tidak disentuh.
+
+## 2026-12-05 10:05 WIB
+**Pemilik:** Regina
+**AI:** opencode/deepseek-v4.1-flash-free (DeepSeek V4.1 Flash Free)
+**Prompt:** "`Pada user petugas pada form pembuatan opname di tahap 1 di data kapal. Pada form data kapal tersebut diubah menjadi input gabungan yang dimana sebelumnya adalah berupa dropdown. Alasan mengubah menjadi gabungan agar data master yang sudah tersedia dapat dipilih melalui dropdown, sedangkan data kapal yang tidak tersedia pada data master dapat melakukan input manual.`"
+**Output summary:** Langkah 1 opnam kini memakai input gabungan: `#pilih-kapal` (input teks + `<datalist>`) untuk memilih kapal master atau mengetik nama bebas. Bila cocok dengan master, `ship_id` tersimpan di input hidden dan nama/lambung/pemilik/jenis terkunci otomatis; bila tidak cocok, Petugas mengisi `new_ship[name]`, `new_ship[hull_number]`, `new_ship[owner_id]`, dan `new_ship[jenis_kapal]` secara manual. `OpnamController::storeStep` memvalidasi salah satu jalur (master atau manual, nomor lambung unik, pemilik aktif, jenis dari `config('opnam.jenis_kapal')`), menyimpan isian manual di session draft, lalu `saveDraft` membuat baris `SHIPS` baru sebelum opnam dibuat. Ringkasan langkah 5 memakai data master maupun manual. Sesuai pilihan Pemilik (opsi A), modul opnam menulis ke tabel master `SHIPS` — penyimpangan dari larangan `AGENTS.md` yang disetujui lewat pertanyaan konfirmasi.
+**Files:** `app/Http/Controllers/OpnamController.php`, `resources/views/opnams/create.blade.php`, `tests/Feature/OpnamDraftTest.php`, `tasklist.md`, `prd.md`, `PROMPT_LOG.md`, `prompt_history.md`
+**Commands:** `php artisan test tests/Feature/OpnamDraftTest.php` (12/12), `php artisan test` (228/228, 1119 assertions)
+**Manual modifications:** -
+**Notes / follow-up:** Pemilik tidak disebut eksplisit di prompt; diasumsikan Regina karena modul langkah 1 opnam adalah PT-01/PT-02 milik Regina. Perlu konfirmasi/sinkronisasi Rifqy selaku pemilik `SHIPS`/`OWNERS` karena form opnam kini dapat membuat kapal baru. `AGENTS.md` tidak disentuh.
+
+## 2026-12-05 10:23 WIB
+**Pemilik:** Regina
+**AI:** opencode/deepseek-v4.1-flash-free (DeepSeek V4.1 Flash Free)
+**Prompt:** "`Pada form tersebut terdapat case dimana saat menginput manual data kapal itu tetap harus memilih data kapal yang di dropdown? bukan kah seharusnya hanya memilih salah satu saja? yaitu petugas memilih ingin menggunakan input melalui dropdown atau manual input.`"
+**Output summary:** Memperbaiki UX langkah 1 agar mode kapal eksplisit dan saling eksklusif: radio `ship_mode` (`master`/`manual`). Mode master menampilkan input cari/pilih kapal (`#pilih-kapal` + datalist) serta menyembunyikan/menonaktifkan isian manual; mode manual menyembunyikan/menonaktifkan dropdown dan mewajibkan `new_ship[]`. JS menandai nama kapal yang tidak cocok di master dan mengarahkan Petugas ke mode manual; hidden `ship_id` dikosongkan di mode manual. Validasi server membangun aturan berdasarkan `ship_mode` (fallback ke keberadaan `ship_id` untuk klien lama), sehingga mode manual tidak lagi terblokir kewajiban memilih dropdown. Ditambah tes mode eksklusif; suite 229/229 lolos (1127 assertions).
+**Files:** `app/Http/Controllers/OpnamController.php`, `resources/views/opnams/create.blade.php`, `tests/Feature/OpnamDraftTest.php`, `PROMPT_LOG.md`, `prompt_history.md`
+**Commands:** `php artisan test tests/Feature/OpnamDraftTest.php` (13/13), `php artisan test` (229/229, 1127 assertions)
+**Manual modifications:** -
+**Notes / follow-up:** Pemilik tetap diasumsikan Regina (modul PT-01/PT-02). Catatan koordinasi Rifqy untuk penulisan `SHIPS` masih berlaku.

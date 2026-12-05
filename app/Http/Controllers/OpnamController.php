@@ -6,6 +6,7 @@ use App\Models\MaterialSpec;
 use App\Models\Opnam;
 use App\Models\OpnamAttachment;
 use App\Models\OpnamItem;
+use App\Models\Owner;
 use App\Models\Ship;
 use App\Models\Tariff;
 use App\Models\Unit;
@@ -18,6 +19,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class OpnamController extends Controller
 {
@@ -176,7 +178,10 @@ class OpnamController extends Controller
             'step' => $step,
             'draft' => $draft,
             'tanggalOpnam' => $draft['tanggal_opnam'] ?? null,
+            'shipDraft' => $this->shipDraft($draft),
             'ships' => Ship::with('owner')->orderBy('name')->get(),
+            'owners' => Owner::orderBy('name')->get(),
+            'jenisKapalOptions' => config('opnam.jenis_kapal', []),
             'categories' => WorkCategory::orderBy('name')->get(),
             'workTypes' => WorkType::orderBy('name')->get(),
             'materialSpecs' => MaterialSpec::orderBy('name')->get(),
@@ -195,13 +200,71 @@ class OpnamController extends Controller
 
         switch ($step) {
             case 1:
-                $data = $request->validate([
-                    'ship_id' => ['required', 'exists:ships,id'],
+                // Petugas memilih salah satu: kapal master atau isian manual.
+                // Tanpa ship_mode (mis. klien lama), mode diturunkan dari ship_id.
+                $modeKapal = (string) $request->input('ship_mode', '');
+                $modeKapal = in_array($modeKapal, ['master', 'manual'], true)
+                    ? $modeKapal
+                    : ($request->filled('ship_id') ? 'master' : 'manual');
+
+                $aturanKapal = [
+                    'ship_mode' => ['nullable', Rule::in(['master', 'manual'])],
+                    'ship_id' => $modeKapal === 'master'
+                        ? ['required', 'integer', 'exists:ships,id']
+                        : ['nullable'],
+                    'new_ship.jenis_kapal' => [
+                        'nullable',
+                        'string',
+                        Rule::in(config('opnam.jenis_kapal', [])),
+                    ],
+                ];
+
+                if ($modeKapal === 'manual') {
+                    $aturanKapal += [
+                        'new_ship.name' => ['required', 'string', 'max:255'],
+                        'new_ship.hull_number' => [
+                            'required',
+                            'string',
+                            'max:255',
+                            Rule::unique('ships', 'hull_number'),
+                        ],
+                        'new_ship.owner_id' => [
+                            'required',
+                            'integer',
+                            Rule::exists('owners', 'id')->whereNull('deleted_at'),
+                        ],
+                    ];
+                }
+
+                $data = $request->validate($aturanKapal + [
                     'tanggal_opnam' => ['required', 'date'],
                     'lokasi' => ['required', 'in:Dock 01 — Graving Dock,Dock 02 — Floating Dock'],
                     'catatan' => ['nullable', 'string'],
+                ], [
+                    'new_ship.hull_number.unique' => 'Nomor lambung sudah dipakai kapal lain.',
+                    'new_ship.owner_id.exists' => 'Pemilik yang dipilih tidak tersedia atau sudah dihapus.',
+                    'new_ship.jenis_kapal.in' => 'Jenis kapal tidak termasuk daftar yang diizinkan.',
+                ], [
+                    'ship_id' => 'kapal',
+                    'new_ship.name' => 'nama kapal',
+                    'new_ship.hull_number' => 'nomor lambung',
+                    'new_ship.owner_id' => 'pemilik kapal',
+                    'new_ship.jenis_kapal' => 'jenis kapal',
                 ]);
-                $draft['ship_id'] = $data['ship_id'];
+
+                if ($modeKapal === 'manual') {
+                    $draft['ship_id'] = null;
+                    $draft['new_ship'] = [
+                        'name' => trim($data['new_ship']['name']),
+                        'hull_number' => trim($data['new_ship']['hull_number']),
+                        'owner_id' => (int) $data['new_ship']['owner_id'],
+                        'jenis_kapal' => $data['new_ship']['jenis_kapal'] ?? null,
+                    ];
+                } else {
+                    $draft['ship_id'] = (int) $data['ship_id'];
+                    $draft['new_ship'] = null;
+                }
+
                 $draft['tanggal_opnam'] = $data['tanggal_opnam'];
                 $draft['lokasi'] = $data['lokasi'];
                 $draft['catatan'] = $data['catatan'] ?? null;
@@ -497,17 +560,69 @@ class OpnamController extends Controller
 
     private function emptyDraft(): array
     {
-        return ['ship_id' => null, 'tanggal_opnam' => null, 'lokasi' => null, 'catatan' => null, 'adjustment_amount' => 0, 'items' => [], 'uploads' => []];
+        return ['ship_id' => null, 'new_ship' => null, 'tanggal_opnam' => null, 'lokasi' => null, 'catatan' => null, 'adjustment_amount' => 0, 'items' => [], 'uploads' => []];
+    }
+
+    /**
+     * Data kapal untuk ditampilkan di wizard: kapal master bila dipilih,
+     * atau isian manual yang belum tersimpan ke SHIPS.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function shipDraft(array $draft): ?array
+    {
+        if (! empty($draft['ship_id'])) {
+            $ship = Ship::with('owner')->find($draft['ship_id']);
+
+            if ($ship) {
+                return [
+                    'id' => $ship->id,
+                    'name' => $ship->name,
+                    'hull_number' => $ship->hull_number,
+                    'owner_id' => $ship->owner_id,
+                    'owner_name' => $ship->owner?->name,
+                    'jenis_kapal' => $ship->jenis_kapal,
+                ];
+            }
+        }
+
+        $manual = $draft['new_ship'] ?? null;
+
+        if (! is_array($manual)) {
+            return null;
+        }
+
+        return [
+            'id' => null,
+            'name' => $manual['name'] ?? '',
+            'hull_number' => $manual['hull_number'] ?? '',
+            'owner_id' => $manual['owner_id'] ?? null,
+            'owner_name' => Owner::find($manual['owner_id'] ?? null)?->name,
+            'jenis_kapal' => $manual['jenis_kapal'] ?? null,
+        ];
     }
 
     private function saveDraft(array $draft): RedirectResponse
     {
-        if (empty($draft['ship_id']) || empty($draft['items'])) {
+        $newShip = $draft['new_ship'] ?? null;
+
+        if ((empty($draft['ship_id']) && empty($newShip)) || empty($draft['items'])) {
             return redirect()->route('petugas.opnams.create')
                 ->with('status', 'Draft belum lengkap. Silakan ulangi dari awal.');
         }
 
-        $ship = Ship::findOrFail($draft['ship_id']);
+        // Permintaan 2026-12-05: kapal yang tidak ada di master boleh diisi
+        // manual, lalu ditambahkan ke SHIPS saat draft disimpan.
+        $ship = ! empty($draft['ship_id'])
+            ? Ship::findOrFail($draft['ship_id'])
+            : Ship::create([
+                'owner_id' => $newShip['owner_id'],
+                'name' => $newShip['name'],
+                'hull_number' => $newShip['hull_number'],
+                'jenis_kapal' => $newShip['jenis_kapal'] ?? null,
+            ]);
+
+        $draft['ship_id'] = $ship->id;
         $adjustment = round((float) ($draft['adjustment_amount'] ?? 0), 2);
         $total = round($this->calculator->totalBiaya($draft['items']) + $adjustment, 2);
 
