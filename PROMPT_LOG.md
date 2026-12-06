@@ -1926,3 +1926,43 @@ Silakan susun rencana teknis berdasarkan keputusan ini. Untuk perubahan ERD, PRD
 **Commands:** Preflight baca konfigurasi DB tanpa kredensial; `mysqldump --single-transaction --routines --triggers --events` ke `C:\Users\Anisa\AppData\Local\Temp\opencode\simship-before-opnam-manual-20261206.sql`; restore verifikasi pada schema sementara (25/25 tabel); metadata read-only; `php artisan migrate --path=database/migrations/2026_12_06_104700_add_manual_item_snapshots_to_opnam_items.php --force`; metadata verifikasi kolom/FK; `php -l`; `php artisan view:cache`; `php artisan test --filter=OpnamHargaManualTest` (8/8, 101 assertions); `php artisan test --filter=HazelRevisiOpnamTest` (7/7, 61 assertions); `php artisan test` (239/239, 1,252 assertions).
 **Manual modifications:** -
 **Notes / follow-up:** `.env` menunjukkan APP_ENV local dan MySQL localhost/database `simship`; server lokal MariaDB 10.4.32. Backup 77,637 byte, header/completion marker valid, berhasil dipulihkan pada schema sementara; schema verifikasi dihapus dan file backup dipertahankan. Migration sukses; FK tetap ada; `tariff_id` nullable; empat string snapshot nullable. Jumlah opnam item lama sebelum migration 0, jadi backfill tidak memiliki baris aktual untuk diuji; nama historis yang berubah sebelumnya tidak dapat dipulihkan. Tidak ada perubahan master, database production, atau operasi Git. Implementasi, migration, dokumen dan test selesai; seluruh suite lulus.
+
+## 2026-12-06 14:05 WIB (retroactive, waktu prompt tidak tercatat)
+**Pemilik:** Anisa
+**AI:** openai/gpt-6-luna (GPT-6 Luna)
+**Prompt:** ``Perbaiki minimal ParseError Blade pada resources/views/opnams/create.blade.php akibat pasangan direktif tidak sesuai setelah merge. Jangan refactor/desain/CSS/JavaScript atau mengubah file lain selain yang perlu; tombol Kirim untuk Review harus aktif dan konfirmasi tetap ada. Jalankan view:clear, view:cache, pastikan halaman create tidak 500, jalankan seluruh test, dan catat pekerjaan di PROMPT_LOG.md serta prompt_history_anisa.md tanpa menghapus riwayat.``
+**Output summary:** Blok kondisi tombol langkah akhir dinormalisasi dari pasangan `@if/@else/@endif` menjadi dua blok `@if/@endif` agar tidak bergantung pada pasangan `@else`. Tombol Kirim kembali aktif sebagai submit dan diberi konfirmasi browser inline. Setelah perubahan, view cache berhasil dibangun dan seluruh 239 test lulus (1,252 assertions). Catatan: sebelum perubahan, setelah `view:clear`, `view:cache` juga berhasil, sehingga ParseError yang dilaporkan tidak dapat direproduksi pada keadaan file saat pemeriksaan.
+**Files:** `resources/views/opnams/create.blade.php`, `PROMPT_LOG.md`, `prompt_history_anisa.md`.
+**Commands:** `php artisan view:clear`; `php artisan view:cache`; `php artisan test` (239/239 passed, 1,252 assertions).
+**Manual modifications:** -
+**Notes / follow-up:** GET route `petugas.opnams.create` teruji melalui feature suite dan halaman berhasil dirender tanpa HTTP 500. Tidak diubah controller/model/service/database/migration atau fitur input manual. Tidak ada operasi Git.
+
+## 2026-12-06 14:16 WIB (retroactive, waktu prompt tidak tercatat)
+**Pemilik:** Anisa
+**AI:** openai/gpt-6-luna (GPT-6 Luna)
+**Prompt:** ``Selesaikan diagnostic JavaScript VS Code pada resources/views/opnams/create.blade.php sekitar baris 405–416 karena ekspresi Blade @json di dalam script. Gunakan pola kompatibel Blade/JavaScript tanpa menyembunyikan diagnostic; jangan ubah desain/CSS/controller/database/fitur input manual atau refactor bagian lain. Verifikasi halaman, jalankan php artisan view:cache dan php artisan test, serta perbarui PROMPT_LOG.md dan prompt_history_anisa.md; tanpa operasi Git.``
+**Output summary:** Data awal Blade (`@json`) tidak lagi disisipkan ke blok JavaScript. Data ditempatkan di atribut `data-config` pada elemen tersembunyi `#opnam-create-data`; JavaScript membaca JSON lewat `JSON.parse(...dataset.config)`. Assertion feature test disesuaikan dengan penyediaan data JSON di atribut HTML. Tidak ada perubahan perilaku/formula atau master/manual feature.
+**Files:** `resources/views/opnams/create.blade.php`, `tests/Feature/OpnamDraftTest.php`, `PROMPT_LOG.md`, `prompt_history_anisa.md`, `prompt.md`.
+**Commands:** `php artisan view:cache` (berhasil); `php artisan test` (239/239 passed, 1,253 assertions).
+**Manual modifications:** -
+**Notes / follow-up:** GET create dan seluruh langkah wizard dirender dalam feature tests tanpa HTTP 500. JSON output mempertahankan struktur data; Blade directive tidak lagi berada di JavaScript yang dianalisis sebagai JS. VS Code Problems panel tidak tersedia melalui tool sesi ini, sehingga jumlah diagnostic aktual di UI tidak dapat dibaca; sumber diagnostic yang dilaporkan telah dihilangkan. Test penuh: 239/239 passed, 1,253 assertions. Tidak ada perubahan CSS/controller/model/service/database/migration dan tidak ada operasi Git.
+
+## 2026-12-06 14:32 WIB (retroactive, waktu prompt tidak tercatat)
+**Pemilik:** Anisa
+**AI:** openai/gpt-6-luna (GPT-6 Luna)
+**Prompt:** ``Selesaikan conflict marker pada resources/views/opnams/create.blade.php selama merge berjalan, jangan batalkan merge atau menjalankan operasi Git. Pertahankan sisi kedua, data-config/JSON.parse terbaru, tombol Kirim aktif dengan konfirmasi remote, fitur input manual dan desain. Pastikan semua marker hilang; jalankan view:clear, view:cache, test suite, pastikan Create tidak 500, dan perbarui log tanpa menghapus riwayat.``
+**Output summary:** Tiga conflict marker pada blok tombol langkah akhir dihapus. Struktur form/back-navigation dan kondisi rendering dipertahankan, sementara tombol Kirim memakai `name="aksi" value="kirim"` dan konfirmasi dari sisi remote. Data `data-config` + `JSON.parse(...dataset.config)` dan fitur input manual tetap utuh. Pencarian ulang seluruh file tidak menemukan marker.
+**Files:** `resources/views/opnams/create.blade.php`, `PROMPT_LOG.md`, `prompt_history_anisa.md`, `prompt.md`.
+**Commands:** Pemeriksaan marker menggunakan pencarian teks, bukan Git; `php artisan view:clear`; `php artisan view:cache`; `php artisan test` (245/245 passed, 1,297 assertions).
+**Manual modifications:** -
+**Notes / follow-up:** Semua feature tests untuk route Create lulus sehingga halaman berhasil dirender tanpa HTTP 500. Hasil aktual test suite 245 test, bukan target 239 yang disebut pada prompt; tidak ada test yang dinonaktifkan. Merge tidak dibatalkan dan tidak ada Git add/commit/merge/abort/reset/push yang dijalankan. `prompt_history_anisa.md` hanya diperbarui sebagai file lokal; tidak ada operasi staging.
+
+## 2026-12-06 14:38 WIB (retroactive, waktu prompt tidak tercatat)
+**Pemilik:** Anisa
+**AI:** openai/gpt-6-luna (GPT-6 Luna)
+**Prompt:** ``Periksa dan selesaikan save conflict VS Code untuk resources/views/opnams/create.blade.php dengan menggabungkan kedua versi. Pertahankan navigasi wizard, Simpan Draft, tombol Kirim aktif/konfirmasi, input manual, data-config JSON.parse dan perubahan remote; jangan refactor atau ubah file lain selain log. Verifikasi marker, view:cache dan full test; jangan menjalankan Git add/commit/push/merge/rebase.``
+**Output summary:** File workspace saat pemeriksaan sudah memuat perubahan yang diminta dari kedua sisi: navigasi dan Simpan Draft, tombol Kirim aktif dengan `aksi=kirim` serta konfirmasi remote, input manual, dan JSON `data-config` yang dibaca melalui `JSON.parse(dataset.config)`. Pencarian seluruh file tidak menemukan conflict marker, sehingga file aplikasi tidak diedit/ditimpa.
+**Files:** `PROMPT_LOG.md`, `prompt_history_anisa.md` (file aplikasi tidak diubah).
+**Commands:** Pencarian teks marker; `php artisan view:cache` (berhasil); `php artisan test` (245/245 passed, 1,297 assertions).
+**Manual modifications:** -
+**Notes / follow-up:** Hanya salinan tersimpan di workspace dapat dibaca tool; salinan/isi unsaved buffer "Visual Studio Code" pada dialog save conflict tidak tersedia untuk dibandingkan terpisah. File workspace tidak memiliki marker dan telah tersimpan sebagai versi gabungan. Feature tests halaman Create lulus tanpa HTTP 500. Test aktual 245, bukan angka target 239. Tidak ada operasi Git.

@@ -395,12 +395,13 @@ test('semua langkah wizard dapat dirender', function () {
 
     $this->get(route('petugas.opnams.create', ['step' => 2]))
         ->assertOk()
-        ->assertSee('const tanggalOpnamDariDraft = "2026-06-25"', false)
+        ->assertSee('&quot;tanggalOpnam&quot;:&quot;2026-06-25&quot;', false)
+        ->assertSee('const tanggalOpnamDariDraft = scriptData.tanggalOpnam', false)
         ->assertSee('String(t.effective_from).slice(0, 10) <= tanggal', false)
         ->assertSee('id="subtotal">Rp 2.000', false)
         ->assertSee('id="faktor-penyesuaian">Rp 0', false)
-        ->assertSee('"name":"m\\u00b2"', false)
-        ->assertDontSee('"name":"unit"', false);
+        ->assertSee('&quot;name&quot;:&quot;m\\u00b2&quot;', false)
+        ->assertDontSee('&quot;name&quot;:&quot;unit&quot;', false);
 });
 
 test('kompleksitas medium dan low memakai faktor bawaan 1,10x dan 1x', function () {
@@ -544,7 +545,7 @@ test('satuan duplikat tetap dikirim supaya label opsi tidak kosong', function ()
     $this->actingAs($data['petugas'])
         ->get(route('petugas.opnams.create', ['step' => 2]))
         ->assertOk()
-        ->assertSee('"id":'.$unitDuplikat->id.',"name":"m\\u00b2"', false);
+        ->assertSee('&quot;id&quot;:'.$unitDuplikat->id.',&quot;name&quot;:&quot;m\\u00b2&quot;', false);
 });
 
 test('wizard menghitung dari tarif satuan Anisa di luar m² dan m', function () {
