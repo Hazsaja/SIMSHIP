@@ -124,7 +124,12 @@ Legenda: PK = primary key, FK = foreign key, UK = unique key. "nullable" hanya d
 |---|---|---|
 | id | bigint | PK |
 | opnam_id | bigint | FK ke OPNAMS.id |
-| tariff_id | bigint | FK ke TARIFFS.id |
+| tariff_id | bigint nullable | FK ke TARIFFS.id; NULL untuk item tanpa tarif master |
+| work_category_name | string nullable | Snapshot nama kategori master/manual |
+| work_type_name | string nullable | Snapshot nama jenis pekerjaan master/manual |
+| material_spec_name | string nullable | Snapshot nama material master/manual |
+| unit_name | string nullable | Snapshot nama satuan master/manual |
+| price_source | string | Ekstensi project: `master`/`manual`, default `master` |
 | volume | decimal | |
 | unit_price | decimal | **Snapshot**: dibekukan saat transaksi terjadi |
 | subtotal | decimal | **Snapshot**: dibekukan saat transaksi terjadi |

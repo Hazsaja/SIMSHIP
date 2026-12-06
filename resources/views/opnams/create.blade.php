@@ -300,7 +300,7 @@
         const tariffs = @json($tariffJson);
         const faktorKetebalan = @json($faktorKetebalanJson);
         const faktorKompleksitas = @json($faktorKompleksitasJson);
-        const draftItems = @json($draft['items'] ?? []);
+        const draftItems = @json(old('items', $draft['items'] ?? []));
         // Tanggal opnam diambil dari session draft supaya tetap tersedia di
         // langkah 2-5, tempat input tanggal tidak dirender.
         const tanggalOpnamDariDraft = @json($tanggalOpnam ?? null);
@@ -325,12 +325,13 @@
         // sehingga hanya satuan yang punya tarif yang muncul. Nama satuan
         // bebas sesuai master Anisa, tidak dibatasi m² atau m.
         const unitOptions = (material, selected) => {
-            const daftar = material
+            const tarifMaterial = material
                 ? tarifBerlaku()
                     .filter((t) => String(t.material) === String(material))
                     .map((t) => ({ id: t.unit, name: units.find((u) => String(u.id) === String(t.unit))?.name || '' }))
                     .filter((u, i, arr) => arr.findIndex((x) => x.name === u.name) === i)
                 : units;
+            const daftar = material && tarifMaterial.length ? tarifMaterial : units;
             return '<option value="">-- Pilih --</option>' + daftar
                 .map((o) => `<option value="${o.id}" ${String(o.id) === String(selected) ? 'selected' : ''}>${esc(o.name)}</option>`)
                 .join('');
@@ -429,19 +430,109 @@
 
         const container = document.getElementById('items');
         if (container) {
+            const allUnitOptions = (selected) => '<option value="">-- Pilih --</option>' + units
+                .map((unit) => `<option value="${unit.id}" ${String(unit.id) === String(selected) ? 'selected' : ''}>${esc(unit.name)}</option>`)
+                .join('');
+
+            const widget = (i, title, key, idField, manualField, list, data, filter) => {
+                const mode = data?.[key + '_mode'] || 'master';
+                return `<div class="data-choice" data-key="${key}">
+                    <label>${title} *</label>
+                    <select class="data-mode" name="items[${i}][${key}_mode]" aria-label="Sumber ${title}">
+                        <option value="master" ${mode === 'master' ? 'selected' : ''}>Pilih dari master</option>
+                        <option value="manual" ${mode === 'manual' ? 'selected' : ''}>Input manual</option>
+                    </select>
+                    <select class="master-value" data-key="${key}" name="items[${i}][${idField}]">
+                        <option value="">-- Pilih --</option>${options(list, data?.[idField], 'id', 'name', filter)}
+                    </select>
+                    <input type="text" class="manual-value" name="items[${i}][${manualField}]" maxlength="255" placeholder="Ketik ${title.toLowerCase()}..." value="${esc(data?.[manualField] ?? '')}">
+                </div>`;
+            };
+
+            function renderRelatedOptions(row) {
+                const categoryWidget = row.querySelector('[data-key="work_category"]');
+                const categoryId = categoryWidget.querySelector('.data-mode').value === 'master'
+                    ? categoryWidget.querySelector('.master-value').value
+                    : '';
+                const typeWidget = row.querySelector('[data-key="work_type"]');
+                const typeSelect = typeWidget.querySelector('.master-value');
+                const selectedType = typeSelect.value;
+                typeSelect.innerHTML = '<option value="">-- Pilih --</option>' + options(
+                    types, selectedType, 'id', 'name',
+                    (type) => !categoryId || String(type.category) === String(categoryId),
+                );
+
+                const typeId = typeWidget.querySelector('.data-mode').value === 'master' ? typeSelect.value : '';
+                const materialWidget = row.querySelector('[data-key="material_spec"]');
+                const materialSelect = materialWidget.querySelector('.master-value');
+                const selectedMaterial = materialSelect.value;
+                materialSelect.innerHTML = '<option value="">-- Pilih --</option>' + options(
+                    materials, selectedMaterial, 'id', 'name',
+                    (material) => !typeId || String(material.type) === String(typeId),
+                );
+
+                const unitWidget = row.querySelector('[data-key="unit"]');
+                const unitSelect = unitWidget.querySelector('.master-value');
+                const selectedUnit = unitSelect.value;
+                const hasManualData = [...row.querySelectorAll('.data-mode')].some((mode) => mode.value === 'manual');
+                unitSelect.innerHTML = materialWidget.querySelector('.data-mode').value === 'master' && !hasManualData
+                    ? unitOptions(materialSelect.value, selectedUnit)
+                    : allUnitOptions(selectedUnit);
+            }
+
+            function updateDataMode(row) {
+                const modeFor = (key) => row.querySelector(`[data-key="${key}"] .data-mode`);
+                if (modeFor('work_category')?.value === 'manual' && modeFor('work_type')?.value !== 'manual') {
+                    modeFor('work_type').value = 'manual';
+                }
+                if (modeFor('work_type')?.value === 'manual' && modeFor('material_spec')?.value !== 'manual') {
+                    modeFor('material_spec').value = 'manual';
+                }
+                row.querySelectorAll('.data-choice').forEach((choice) => {
+                    const manual = choice.querySelector('.data-mode').value === 'manual';
+                    const masterValue = choice.querySelector('.master-value');
+                    const manualValue = choice.querySelector('.manual-value');
+                    if (manual && !manualValue.value.trim() && masterValue.value) {
+                        manualValue.value = masterValue.selectedOptions[0]?.textContent.trim() || '';
+                    }
+                    masterValue.disabled = manual;
+                    masterValue.required = !manual;
+                    manualValue.disabled = !manual;
+                    manualValue.required = manual;
+                    masterValue.style.display = manual ? 'none' : '';
+                    manualValue.style.display = manual ? '' : 'none';
+                });
+
+                const hasManualData = [...row.querySelectorAll('.data-mode')].some((mode) => mode.value === 'manual');
+                const manualPrice = row.querySelector('.harga-mode[value="manual"]');
+                const masterPrice = row.querySelector('.harga-mode[value="master"]');
+                if (hasManualData && manualPrice) {
+                    manualPrice.checked = true;
+                    if (masterPrice) masterPrice.disabled = true;
+                } else if (masterPrice) {
+                    masterPrice.disabled = false;
+                }
+
+                const note = row.querySelector('.manual-data-note');
+                if (note) note.style.display = hasManualData ? '' : 'none';
+                aturHarga(row);
+            }
+
             function tarifPembanding(row) {
-                const material = row.querySelector('.material').value;
-                const unit = row.querySelector('.unit').value;
+                if ([...row.querySelectorAll('.data-mode')].some((mode) => mode.value === 'manual')) return null;
+                const material = row.querySelector('[data-key="material_spec"] .master-value').value;
+                const unit = row.querySelector('[data-key="unit"] .master-value').value;
                 return tarifBerlaku().find((t) => String(t.material) === material && String(t.unit) === unit);
             }
 
             function hargaAktif(row) {
                 const mode = row.querySelector('.harga-mode:checked')?.value || 'master';
                 if (mode === 'manual') {
-                    return Number(row.querySelector('.harga-manual')?.value || 0);
+                    const value = row.querySelector('.harga-manual')?.value;
+                    return value === '' ? null : Number(value);
                 }
                 const tariff = tarifPembanding(row);
-                return tariff ? tariff.price : 0;
+                return tariff ? tariff.price : null;
             }
 
             function aturHarga(row) {
@@ -462,7 +553,10 @@
             }
 
             function updateItemTariffRow(row) {
-                const unit = row.querySelector('.unit').value;
+                const unitWidget = row.querySelector('[data-key="unit"]');
+                const unitName = unitWidget.querySelector('.data-mode').value === 'manual'
+                    ? unitWidget.querySelector('.manual-value').value
+                    : units.find((u) => String(u.id) === unitWidget.querySelector('.master-value').value)?.name || '';
                 const volume = Number(row.querySelector('.volume').value || 0);
                 const kompleksitas = row.querySelector('.kompleksitas:checked')?.value || 'low';
                 const ketebalan = row.querySelector('.ketebalan').value;
@@ -470,14 +564,14 @@
                 const faktorKompleks = faktorKompleksitas[kompleksitas] ?? 1;
                 const unitPrice = hargaAktif(row);
                 const manual = (row.querySelector('.harga-mode:checked')?.value || 'master') === 'manual';
-                const subtotal = unitPrice * volume * faktorTebal * faktorKompleks;
+                const subtotal = unitPrice === null ? null : unitPrice * volume * faktorTebal * faktorKompleks;
                 const target = row.querySelector('.tarif-dasar-row');
                 if (!target) return;
-                target.querySelector('.tarif-harga').textContent = rupiah(unitPrice);
+                target.querySelector('.tarif-harga').textContent = unitPrice === null ? 'Belum diisi' : rupiah(unitPrice);
                 target.querySelector('.sumber-harga').textContent = manual ? 'Manual' : 'Master';
-                target.querySelector('.tarif-satuan').textContent = units.find((u) => String(u.id) === unit)?.name || '';
+                target.querySelector('.tarif-satuan').textContent = unitName;
                 target.querySelector('.faktor-badge').textContent = `Kompleksitas ${kompleksitas}: ${formatFaktor(faktorKompleks)}`;
-                target.querySelector('.item-amount').textContent = rupiah(subtotal);
+                target.querySelector('.item-amount').textContent = subtotal === null ? 'Isi harga manual' : rupiah(subtotal);
             }
 
             function updateSummary() {
@@ -491,6 +585,7 @@
                     const faktorTebal = faktorKetebalan[ketebalan] ?? 1;
                     const faktorKompleks = faktorKompleksitas[kompleksitas] ?? 1;
                     const harga = hargaAktif(row);
+                    if (harga === null) return;
                     dasar += harga * volume;
                     total += harga * volume * faktorTebal * faktorKompleks;
                 });
@@ -533,28 +628,13 @@
                         <button type="button" class="btn btn-light remove-item" style="padding:5px 10px;">Hapus</button>
                     </div>
                     <div class="grid">
-                        <div><label>Kategori Pekerjaan *</label>
-                            <select name="items[${i}][work_category_id]" class="cat" required>
-                                <option value="">-- Pilih --</option>${options(categories, data?.work_category_id, 'id', 'name')}
-                            </select></div>
-                        <div><label>Jenis Pekerjaan *</label>
-                            <select name="items[${i}][work_type_id]" class="type" required>
-                                <option value="">-- Pilih --</option>${options(types, data?.work_type_id, 'id', 'name', (t) => String(t.category) === String(data?.work_category_id))}
-                            </select></div>
-                        <div><label>Material *</label>
-                            <select name="items[${i}][material_spec_id]" class="material" required>
-                                <option value="">-- Pilih --</option>${options(materials, data?.material_spec_id, 'id', 'name', (m) => String(m.type) === String(data?.work_type_id))}
-                            </select></div>
-                        <div><label>Spesifikasi Material</label>
-                            <input type="text" class="spec" readonly value="${esc(materials.find((m) => String(m.id) === String(data?.material_spec_id))?.name || '')}">
-                        </div>
+                        ${widget(i, 'Kategori Pekerjaan', 'work_category', 'work_category_id', 'work_category_manual', categories, data)}
+                        ${widget(i, 'Jenis Pekerjaan', 'work_type', 'work_type_id', 'work_type_manual', types, data, (t) => !data?.work_category_id || String(t.category) === String(data.work_category_id))}
+                        ${widget(i, 'Material', 'material_spec', 'material_spec_id', 'material_spec_manual', materials, data, (m) => !data?.work_type_id || String(m.type) === String(data.work_type_id))}
+                        ${widget(i, 'Satuan', 'unit', 'unit_id', 'unit_manual', units, data)}
                         <div><label>Kuantitas *</label>
                             <input type="number" name="items[${i}][volume]" class="volume" step="0.01" min="0" required value="${esc(data?.volume ?? '')}">
                         </div>
-                        <div><label>Satuan *</label>
-                            <select name="items[${i}][unit_id]" class="unit" required>
-                                ${unitOptions(data?.material_spec_id, data?.unit_id)}
-                            </select></div>
                         <div><label>Ketebalan Pelat (mm)</label>
                             <input type="number" name="items[${i}][ketebalan]" class="ketebalan" min="0" value="${esc(data?.ketebalan ?? '')}">
                         </div>
@@ -570,6 +650,7 @@
                             </div>
                         </div>
                         <div><label>Sumber Harga *</label>
+                            <div class="manual-data-note info" style="display:none;">Data pekerjaan manual tidak memakai tarif master. Masukkan harga satuan dan alasan; data hanya disimpan sebagai snapshot transaksi.</div>
                             <div style="display:flex; border:1px solid #cbd5e1; border-radius:6px; overflow:hidden;">
                                 ${['master', 'manual'].map((m) => {
                                     const aktif = (data?.price_source ?? 'master') === m;
@@ -602,6 +683,8 @@
                         <strong class="item-amount">${rupiah((data?.subtotal || 0) + (data?.adjustment || 0))}</strong>
                     </div>`;
                 container.appendChild(row);
+                renderRelatedOptions(row);
+                updateDataMode(row);
                 updateKompleksitasStyle(row);
                 aturHarga(row);
                 updateSummary();
@@ -619,20 +702,12 @@
             container.addEventListener('change', (e) => {
                 const row = e.target.closest('.item-row');
                 if (!row) return;
-                if (e.target.classList.contains('cat')) {
-                    row.querySelector('.type').innerHTML = '<option value="">-- Pilih --</option>' + options(types, null, 'id', 'name', (t) => String(t.category) === e.target.value);
-                    row.querySelector('.material').innerHTML = '<option value="">-- Pilih --</option>';
-                    row.querySelector('.spec').value = '';
-                    row.querySelector('.unit').innerHTML = unitOptions(null, null);
+                if (e.target.classList.contains('data-mode')) {
+                    updateDataMode(row);
+                    renderRelatedOptions(row);
                 }
-                if (e.target.classList.contains('type')) {
-                    row.querySelector('.material').innerHTML = '<option value="">-- Pilih --</option>' + options(materials, null, 'id', 'name', (m) => String(m.type) === e.target.value);
-                    row.querySelector('.spec').value = '';
-                    row.querySelector('.unit').innerHTML = unitOptions(null, null);
-                }
-                if (e.target.classList.contains('material')) {
-                    row.querySelector('.spec').value = materials.find((m) => String(m.id) === e.target.value)?.name || '';
-                    row.querySelector('.unit').innerHTML = unitOptions(e.target.value, null);
+                if (e.target.classList.contains('master-value')) {
+                    renderRelatedOptions(row);
                 }
                 if (e.target.classList.contains('kompleksitas')) {
                     updateKompleksitasStyle(row);

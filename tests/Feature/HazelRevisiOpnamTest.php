@@ -169,6 +169,75 @@ test('Admin merevisi data dan item opnam dengan kalkulasi serta log perubahan', 
         ->where('statusable_id', $opnam->id)->exists())->toBeFalse();
 });
 
+test('revisi Admin menerima data dan harga manual tanpa tarif serta menyimpan snapshot', function () {
+    $admin = hazelRevisiBuatUser('admin', 'admin-revisi-manual-snapshot');
+    $opnam = hazelRevisiBuatOpnam($admin, 'OPN-REV-MAN-001', Opnam::STATUS_MENUNGGU_REVIEW);
+    $jumlahMaster = [
+        WorkCategory::count(),
+        WorkType::count(),
+        MaterialSpec::count(),
+        Unit::count(),
+    ];
+
+    $this->actingAs($admin)
+        ->post(route('admin.review-opnams.items.store', $opnam), [
+            'work_category_mode' => 'manual',
+            'work_category_manual' => 'Kategori revisi khusus',
+            'work_type_mode' => 'manual',
+            'work_type_manual' => 'Jenis revisi khusus',
+            'material_spec_mode' => 'manual',
+            'material_spec_manual' => 'Material revisi khusus',
+            'unit_mode' => 'manual',
+            'unit_manual' => 'Batch',
+            'volume' => 2,
+            'ketebalan' => null,
+            'kompleksitas' => 'medium',
+            'price_source' => 'manual',
+            'harga_manual' => '750.25',
+            'alasan_harga' => 'Harga revisi yang disetujui.',
+            'description' => 'Item revisi tanpa master',
+        ])
+        ->assertRedirect();
+
+    $item = $opnam->items()->firstOrFail();
+    expect($item->tariff_id)->toBeNull()
+        ->and($item->work_category_name)->toBe('Kategori revisi khusus')
+        ->and($item->work_type_name)->toBe('Jenis revisi khusus')
+        ->and($item->material_spec_name)->toBe('Material revisi khusus')
+        ->and($item->unit_name)->toBe('Batch')
+        ->and($item->price_source)->toBe('manual')
+        ->and((float) $item->unit_price)->toBe(750.25)
+        ->and((float) $item->subtotal)->toBe(1650.55)
+        ->and((float) $opnam->fresh()->total_biaya)->toBe(1650.55)
+        ->and([WorkCategory::count(), WorkType::count(), MaterialSpec::count(), Unit::count()])->toBe($jumlahMaster);
+
+    $this->actingAs($admin)
+        ->put(route('admin.review-opnams.items.update', [$opnam, $item]), [
+            'work_category_mode' => 'manual',
+            'work_category_manual' => 'Kategori revisi diubah',
+            'work_type_mode' => 'manual',
+            'work_type_manual' => 'Jenis revisi diubah',
+            'material_spec_mode' => 'manual',
+            'material_spec_manual' => 'Material revisi diubah',
+            'unit_mode' => 'manual',
+            'unit_manual' => 'Paket',
+            'volume' => 3,
+            'kompleksitas' => 'low',
+            'price_source' => 'manual',
+            'harga_manual' => '500',
+            'alasan_harga' => 'Harga manual revisi.',
+            'description' => 'Item revisi diperbarui',
+        ])
+        ->assertRedirect();
+
+    expect($item->fresh()->tariff_id)->toBeNull()
+        ->and($item->fresh()->work_category_name)->toBe('Kategori revisi diubah')
+        ->and($item->fresh()->unit_name)->toBe('Paket')
+        ->and((float) $item->fresh()->unit_price)->toBe(500.0)
+        ->and((float) $item->fresh()->subtotal)->toBe(1500.0)
+        ->and((float) $opnam->fresh()->total_biaya)->toBe(1500.0);
+});
+
 test('Admin mengubah volume tanpa mencari ulang tarif master dan validasi ditolak', function () {
     $admin = hazelRevisiBuatUser('admin', 'admin-revisi-volume');
     $opnam = hazelRevisiBuatOpnam($admin, 'OPN-REV-ADM-002', Opnam::STATUS_MENUNGGU_REVIEW);
