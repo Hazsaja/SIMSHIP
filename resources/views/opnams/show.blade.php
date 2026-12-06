@@ -63,13 +63,17 @@
                     <tr>
                         <td>
                             <strong>{{ $item->description ?: '-' }}</strong>
-                            <br><small style="color:#94a3b8;">{{ $item->tariff?->materialSpec?->name ?? '-' }}</small>
+                            <br><small style="color:#94a3b8;">
+                                {{ $item->work_category_name ?? $item->tariff?->materialSpec?->workType?->workCategory?->name ?? '-' }}
+                                &rsaquo; {{ $item->work_type_name ?? $item->tariff?->materialSpec?->workType?->name ?? '-' }}
+                                &rsaquo; {{ $item->material_spec_name ?? $item->tariff?->materialSpec?->name ?? '-' }}
+                            </small>
                             @if (($item->price_source ?? 'master') === 'manual' && $item->catatan_tambahan)
                                 <br><small style="color:#92400e;">Alasan: {{ $item->catatan_tambahan }}</small>
                             @endif
                         </td>
                         <td>{{ $item->lokasi ?? '-' }}</td>
-                        <td class="angka">{{ $item->volume }} {{ $item->tariff?->unit?->name ?? '' }}</td>
+                        <td class="angka">{{ $item->volume }} {{ $item->unit_name ?? $item->tariff?->unit?->name ?? '' }}</td>
                         <td class="angka">{{ $rupiah($item->unit_price) }}</td>
                         <td>{{ ($item->price_source ?? 'master') === 'manual' ? 'Manual' : 'Master' }}</td>
                         <td class="angka">{{ $item->faktor_ketebalan ?? 1 }}x</td>

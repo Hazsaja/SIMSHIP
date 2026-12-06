@@ -71,8 +71,12 @@ class ShipRepairHistoryController extends Controller
         $opnams = $ship->opnams()
             ->with([
                 'creator',
-                'items.tariff.materialSpec.workType',
                 'items.tariff.unit',
+                'items.tariff.materialSpec' => fn ($query) => $query->withTrashed()->with([
+                    'workType' => fn ($typeQuery) => $typeQuery->withTrashed()->with([
+                        'workCategory' => fn ($categoryQuery) => $categoryQuery->withTrashed(),
+                    ]),
+                ]),
             ])
             ->when($onlyApproved, fn (Builder $query) => $query->whereIn('status', $this->approvedStatuses()))
             ->when($status !== '', fn (Builder $query) => $query->where('status', $status))
