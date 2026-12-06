@@ -60,7 +60,7 @@ Urutan pengerjaan:
 | PT-04 | Mengunggah Foto/Bukti Pekerjaan | Regina | Selesai | Upload per item via UID (`bukti[uid][]`); JPG/PNG/PDF ≤10 MB; format, ukuran, dan disk dari `config/opnam.php`. |
 | PT-05 | Melihat Perhitungan Biaya | Regina | Selesai | `subtotal = volume × unit_price × faktor`; `unit_price` berasal dari tarif master (`price_source = master`) atau input manual per item (`price_source = manual`, maks. 2 desimal); ketebalan 1x, kompleksitas low 1,00x / medium 1,10x / high 1,15x; `total_biaya = Σsubtotal + adjustment_amount`; pembulatan 2 desimal; snapshot beku. |
 | PT-06 | Menyimpan Draft Opnam | Regina | Selesai | Nomor `OPN-{tahun}-{3 digit}` via `OpnamNumberGenerator` dalam transaksi dengan kunci baris; status persis `draft`. |
-| PT-07 | Mengajukan Opnam untuk Review | Di luar tupoksi | Belum | Lihat `tupoksi.md` bagian 3 |
+| PT-07 | Mengajukan Opnam untuk Review | Regina | Selesai | Tombol Kirim untuk Review di wizard langkah 5 dan halaman edit draft; `POST petugas.opnams.submit` untuk draft tersimpan. Status `menunggu_review`, `submitted_at` terisi, riwayat ST-01 tercatat; 6 test baru lulus. |
 | PT-08 | Melihat Status Pengajuan | Regina | Selesai | Opname Saya: hanya opnam milik petugas login; pencarian, filter status/tanggal, paginasi (BR-27). |
 | PT-09 | Memperbaiki Opnam yang Dikembalikan | Di luar tupoksi | Belum | Lihat `tupoksi.md` bagian 3 |
 | PT-10 | Melihat Riwayat Aktivitas | Rifqy | Belum | Cakupan: seluruh aktivitas (PRD 3.3) |
@@ -104,7 +104,7 @@ Urutan pengerjaan:
 
 | ID | Transisi | Pemilik | Status | Catatan |
 |---|---|---|---|---|
-| ST-01 | Opnam: `draft` → `menunggu_review` | Di luar tupoksi | Belum | PT-07 |
+| ST-01 | Opnam: `draft` → `menunggu_review` | Regina | Selesai | PT-07; satu method `ajukan()` dipakai wizard dan draft tersimpan, `STATUS_HISTORIES` tercatat dengan `changed_by` Petugas. |
 | ST-02 | Opnam: `menunggu_review` → `perlu_revisi` | Hazel | Selesai | AD-09 |
 | ST-03 | Opnam: `menunggu_review` → `menunggu_approval_direksi` | Hazel | Selesai | AD-08 |
 | ST-04 | Opnam: `perlu_revisi` → `menunggu_review` | Di luar tupoksi | Belum | PT-09, sudah diputuskan |
@@ -117,7 +117,7 @@ Urutan pengerjaan:
 
 ## Catatan parkir
 
-- PT-07, PT-09, ST-01, ST-04 — alur pengajuan dan perbaikan opnam oleh Petugas belum masuk tugas siapa pun (`tupoksi.md` bagian 3). PT-08 sejak 2026-11-26 menjadi milik Regina.
+- PT-09, ST-04 — alur perbaikan opnam oleh Petugas belum masuk tugas siapa pun (`tupoksi.md` bagian 3). PT-08 sejak 2026-11-26 menjadi milik Regina; PT-07/ST-01 sejak 2026-12-06 menjadi milik Regina.
 - Menghitung ulang `unit_price`, `subtotal`, atau `total_biaya` dari tarif master setelah tersimpan (BR-10).
 - Tabel/middleware/policy milik anggota lain, serta field dari mockup (`contact person`, telepon, `Berlaku hingga`, kuantitas minimum, faktor tarif).
 

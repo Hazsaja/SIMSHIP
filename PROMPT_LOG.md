@@ -1906,3 +1906,43 @@ Silakan susun rencana teknis berdasarkan keputusan ini. Untuk perubahan ERD, PRD
 **Commands:** artisan test --filter=Opnam (81/81, 483 assertions); artisan test (237/237, 1185 assertions); tinker untuk membuktikan decimal:2 menolak "50000" dan "1750.5"
 **Manual modifications:** -
 **Notes / follow-up:** Aturan decimal:2 dihapus dari tiga validasi harga_manual (baris 286, 586, 612); numeric + min:0 tetap, pembulatan saat simpan (round(..., 2)) dan cast decimal:2 model tetap dipertahankan. Ditambah tes regresi untuk input bulat dan satu desimal.
+
+## 2026-12-06 (retroactive, jam tidak tercatat)
+**Pemilik:** Regina
+**AI:** opencode/hy4-flash-free (Hy4 flash Free)
+**Prompt:** ``di bagian opname saya apakah bisa tambahan botton untuk kirim ke role admin?``
+**Output summary:** Menjawab bahwa secara teknis bisa (status `menunggu_review`, `submitted_at`, dan antrean review Admin sudah ada), tetapi tombol sengaja di-disable karena PT-07/ST-01 masih parkir dan belum berpemilik. Diminta konfirmasi penetapan pemilik memakai format Bagian 8.
+**Files:** -
+**Commands:** -
+**Manual modifications:** -
+**Notes / follow-up:** Item/Modul: PT-07, ST-01; analisis kecocokan skema ERD dengan alur pengajuan.
+
+## 2026-12-06 (retroactive, jam tidak tercatat)
+**Pemilik:** Regina
+**AI:** opencode/hy4-flash-free (Hy4 flash Free)
+**Prompt:** ``terus fungsi tombol untuk kirim untuk review apa? dan jika opname di draf berarti udah di kirim ke admin kan?``
+**Output summary:** Dijelaskan bahwa `draft` berarti belum dikirim; tombol Kirim untuk Review memindahkan status ke `menunggu_review`, mengisi `submitted_at`, dan memasukkan opnam ke antrean review Admin. Draft hanya bisa dilihat Admin secara baca-saja.
+**Files:** -
+**Commands:** -
+**Manual modifications:** -
+**Notes / follow-up:** Item/Modul: PT-07, ST-01, PT-08; klarifikasi alur dan celah tombol Detail di Opname Saya.
+
+## 2026-12-06 (retroactive, jam tidak tercatat)
+**Pemilik:** Regina
+**AI:** opencode/hy4-flash-free (Hy4 flash Free)
+**Prompt:** ``tombol untuk kirim review akan di mana apakah di opname nya atau di drafnya?``
+**Output summary:** Menyarankan dua penempatan dengan satu aksi kirim yang sama: wizard langkah 5 dan halaman edit draf tersimpan, agar draft lama tetap bisa diajukan. Diminta pilihan A/B/C.
+**Files:** -
+**Commands:** -
+**Manual modifications:** -
+**Notes / follow-up:** Item/Modul: PT-07; opsi A dipilih pengguna.
+
+## 2026-12-06 13:16 WIB
+**Pemilik:** Regina
+**AI:** opencode/hy4-flash-free (Hy4 flash Free)
+**Prompt:** ``jalanakan yang A``
+**Output summary:** Mengaktifkan tombol Kirim untuk Review di wizard langkah 5 dan halaman edit draft, menambahkan route/controller `submit` dengan transisi ST-01 + riwayat status, serta mengaktifkan tombol Detail di Opname Saya. PT-07/ST-01 dianggap ditetapkan ke Regina dan checklist diperbarui.
+**Files:** app/Http/Controllers/OpnamController.php, routes/web.php, resources/views/opnams/create.blade.php, resources/views/opnams/edit.blade.php, resources/views/opnams/mine.blade.php, tests/Feature/OpnamReviewSubmissionTest.php, PROMPT_LOG.md, tasklist.md, prd.md, taskinstruction.md
+**Commands:** artisan test --filter=OpnamReviewSubmission (6/6, 44 assertions); artisan test --filter=Opnam (87/87, 527 assertions); artisan test (243/243, 1229 assertions)
+**Manual modifications:** -
+**Notes / follow-up:** Item/Modul: PT-07, ST-01, PT-08; tombol memakai konfirmasi, hanya pemilik berstatus draft yang boleh mengirim, snapshot biaya tidak dihitung ulang.

@@ -186,7 +186,7 @@ Modul Opnam hanya mengerjakan tabel `OPNAMS`, `OPNAM_ITEMS`, `OPNAM_ATTACHMENTS`
 Aturan pelaksanaan:
 - Modul lain dibaca saja. Jangan mengubah migrasi, model, atau policy milik modul lain, dan jangan mengubah struktur `STATUS_HISTORIES`.
 - Perubahan basis data hanya lewat migrasi baru yang aditif (kolom baru nullable atau punya default). Jangan mengubah nama, tipe, atau constraint kolom ERD. Migrasi memeriksa keberadaan kolom (`hasColumn`) sebelum menambah, supaya tidak ada kolom ganda.
-- Item yang belum punya pemilik di `tupoksi.md` (PT-07, PT-08, PT-09, AD-07, DR-03, ST-01, ST-04) tidak dikerjakan di sini. Modul Opnam hanya menyediakan service kalkulasi yang dapat dipakai pemiliknya kelak.
+- Item yang belum punya pemilik di `tupoksi.md` (PT-09, AD-07, DR-03, ST-04) tidak dikerjakan di sini. PT-07/ST-01 (pengajuan) dan PT-08 (Opname Saya) menjadi milik Regina sejak 2026-12-06; modul Opnam hanya menyediakan service kalkulasi yang dapat dipakai pemiliknya kelak.
 
 #### 3.10.2 Informasi kapal dan opnam (langkah 1)
 
@@ -601,7 +601,7 @@ Agent harus bertanya sebelum mengerjakan bagian terkait.
 | PT-04 | Mengunggah Foto/Bukti Pekerjaan | Regina | Selesai | Upload per item via UID (`bukti[uid][]`); JPG/PNG/PDF ≤10 MB; format, ukuran, dan disk dari `config/opnam.php`. |
 | PT-05 | Melihat Perhitungan Biaya | Regina | Selesai | `subtotal = volume × unit_price × faktor`; `unit_price` dari tarif master atau input manual per item (maks. 2 desimal); ketebalan 1x, kompleksitas low 1,00x / medium 1,10x / high 1,15x; `total_biaya = Σsubtotal + adjustment_amount`; pembulatan 2 desimal; snapshot beku. |
 | PT-06 | Menyimpan Draft Opnam | Regina | Selesai | Nomor `OPN-{tahun}-{3 digit}` via `OpnamNumberGenerator` dalam transaksi dengan kunci baris; status persis `draft`. |
-| PT-07 | Mengajukan Opnam untuk Review | Di luar tupoksi | Belum | Lihat 10.5 |
+| PT-07 | Mengajukan Opnam untuk Review | Regina | Selesai | Tombol Kirim untuk Review di akhir wizard dan di halaman edit draft; status `menunggu_review`, `submitted_at` diisi, masuk antrean review Admin (BR-15). |
 | PT-08 | Melihat Status Pengajuan | Regina | Selesai | Opname Saya: hanya opnam milik petugas login; pencarian, filter status/tanggal, paginasi (BR-27). |
 | PT-09 | Memperbaiki Opnam yang Dikembalikan | Di luar tupoksi | Belum | Lihat 10.5 |
 | PT-10 | Melihat Riwayat Aktivitas | Rifqy | Belum | Cakupan: seluruh aktivitas (PRD 3.3) |
@@ -645,7 +645,7 @@ Agent harus bertanya sebelum mengerjakan bagian terkait.
 
 | ID | Transisi | Pemilik | Status | Catatan |
 |---|---|---|---|---|
-| ST-01 | Opnam: `draft` → `menunggu_review` | Di luar tupoksi | Belum | PT-07, lihat 10.5 |
+| ST-01 | Opnam: `draft` → `menunggu_review` | Regina | Selesai | PT-07, keputusan 2026-12-06; `submitted_at` diisi dan `STATUS_HISTORIES` dicatat. |
 | ST-02 | Opnam: `menunggu_review` → `perlu_revisi` | Hazel | Selesai | AD-09 |
 | ST-03 | Opnam: `menunggu_review` → `menunggu_approval_direksi` | Hazel | Selesai | AD-08 |
 | ST-04 | Opnam: `perlu_revisi` → `menunggu_review` | Di luar tupoksi | Belum | PT-09, sudah diputuskan, lihat 10.5 |
@@ -662,7 +662,7 @@ Item berikut tidak tercantum di tugas anggota mana pun, atau pemiliknya belum je
 
 | No | Item | Alasan belum ada di tupoksi | Keputusan yang dibutuhkan |
 |---|---|---|---|
-| 1 | PT-07, PT-09, ST-01, ST-04 | Alur pengajuan dan perbaikan opnam oleh Petugas belum masuk tugas siapa pun | Tentukan pemilik. PT-08 (Opname Saya) sudah menjadi milik Regina. |
+| 1 | PT-09, ST-04 | Alur perbaikan opnam oleh Petugas belum masuk tugas siapa pun | Tentukan pemilik. PT-07/ST-01 menjadi milik Regina sejak 2026-12-06; PT-08 (Opname Saya) sudah menjadi milik Regina. |
 | 2 | AD-07, DR-03 | Revisi data opnam oleh Admin dan Direksi belum masuk tugas siapa pun | Tentukan pemilik |
 | 3 | AD-12, DR-10 | Revisi invoice | Selesai: menjadi milik Hazel, revisi hanya sebelum terbit |
 | 4 | PT-11, AD-15, DR-18 | Ekspor riwayat aktivitas belum masuk tugas siapa pun | Tentukan pemilik |

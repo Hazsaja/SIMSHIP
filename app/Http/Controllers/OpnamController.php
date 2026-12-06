@@ -18,6 +18,7 @@ use App\Services\OpnamNumberGenerator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -121,6 +122,19 @@ class OpnamController extends Controller
 
         return view('opnams.show', compact('opnam'))
             ->with('backRoute', route('petugas.opnams.index'));
+    }
+
+    /**
+     * PT-07: mengajukan draft tersimpan ke Admin. Hanya pemiliknya pada status draft.
+     */
+    public function submit(Opnam $opnam): RedirectResponse
+    {
+        $this->pastikanDraftMilikSendiri($opnam);
+
+        $this->ajukan($opnam);
+
+        return redirect()->route('petugas.opnams.index')
+            ->with('status', "Opnam {$opnam->opnam_number} berhasil dikirim untuk review.");
     }
 
     public function indexMine(Request $request): View
@@ -388,7 +402,7 @@ class OpnamController extends Controller
                 break;
 
             case 5:
-                return $this->saveDraft($draft);
+                return $this->saveDraft($draft, $request);
         }
 
         session([self::SESSION_KEY => $draft]);
@@ -694,7 +708,7 @@ class OpnamController extends Controller
         ];
     }
 
-    private function saveDraft(array $draft): RedirectResponse
+    private function saveDraft(array $draft, Request $request): RedirectResponse
     {
         $newShip = $draft['new_ship'] ?? null;
 
@@ -773,7 +787,37 @@ class OpnamController extends Controller
 
         session()->forget(self::SESSION_KEY);
 
+        if ($request->input('aksi') === 'kirim') {
+            $this->ajukan($opnam);
+
+            return redirect()->route('petugas.opnams.index')
+                ->with('status', "Opnam {$opnam->opnam_number} berhasil dikirim untuk review.");
+        }
+
         return redirect()->route('petugas.opnams.create')
             ->with('status', "Draft {$opnam->opnam_number} berhasil disimpan.");
+    }
+
+    /**
+     * ST-01: draft → menunggu_review. Dipakai wizard dan draft tersimpan.
+     * Snapshot biaya tidak dihitung ulang; hanya status, submitted_at, dan
+     * riwayat status yang berubah (PRD 3.3, taskinstruction 3.4).
+     */
+    private function ajukan(Opnam $opnam): void
+    {
+        $from = $opnam->status;
+
+        DB::transaction(function () use ($opnam, $from) {
+            $opnam->update([
+                'status' => Opnam::STATUS_MENUNGGU_REVIEW,
+                'submitted_at' => now(),
+            ]);
+
+            $opnam->statusHistories()->create([
+                'from_status' => $from,
+                'to_status' => Opnam::STATUS_MENUNGGU_REVIEW,
+                'changed_by' => auth()->id(),
+            ]);
+        });
     }
 }
