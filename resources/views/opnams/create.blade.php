@@ -370,17 +370,15 @@ $daftarJenisKapal[] = $shipJenisValue;
         </div>
     </div>
 
-    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
-        @if ($step > 1)
-        <a class="btn btn-light" href="{{ route('petugas.opnams.create', ['step' => $step - 1]) }}">Kembali</a>
-        @else
-        <span></span>
-        @endif
-
-        @if ($step === 5)
-        <div style="display:flex; gap:8px;">
-            <button type="submit" class="btn btn-light">Simpan Draft</button>
-            <button type="button" class="btn btn-primary" disabled title="Menunggu penetapan pemilik PT-07">Kirim untuk Review</button>
+            @if ($step === 5)
+                <div style="display:flex; gap:8px;">
+                    <button type="submit" class="btn btn-light">Simpan Draft</button>
+                    <button type="submit" name="aksi" value="kirim" class="btn btn-primary"
+                            onclick="return confirm('Kirim opnam ini untuk ditinjau Admin? Setelah dikirim, item tidak lagi dapat diubah.')">Kirim untuk Review</button>
+                </div>
+            @else
+                <button type="submit" class="btn btn-primary">Lanjutkan →</button>
+            @endif
         </div>
         @else
         <button type="submit" class="btn btn-primary">Lanjutkan →</button>
