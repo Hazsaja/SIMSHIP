@@ -60,7 +60,15 @@ class ReviewOpnamController extends Controller
     {
         abort_unless(auth()->user()?->role === self::ROLE, 403);
 
-        $opnam->load(['ship', 'creator', 'items', 'attachments']);
+        $opnam->load([
+            'ship', 'creator', 'attachments',
+            'items.tariff.unit',
+            'items.tariff.materialSpec' => fn ($query) => $query->withTrashed()->with([
+                'workType' => fn ($typeQuery) => $typeQuery->withTrashed()->with([
+                    'workCategory' => fn ($categoryQuery) => $categoryQuery->withTrashed(),
+                ]),
+            ]),
+        ]);
 
         return view('admin.review-opnams.show', compact('opnam'));
     }

@@ -93,13 +93,13 @@
                             <tr>
                                 <td>{{ $loop->iteration }}</td>
                                 <td>
-                                    {{ $item->tariff?->materialSpec?->workType?->name ?? $item->description ?? '-' }}
-                                    @if ($item->description && $item->tariff?->materialSpec?->workType?->name)
+                                    {{ $item->work_type_name ?? $item->tariff?->materialSpec?->workType?->name ?? $item->description ?? '-' }}
+                                    @if ($item->description && ($item->work_type_name || $item->tariff?->materialSpec?->workType?->name))
                                         <div class="muted" style="font-size: 11px;">{{ $item->description }}</div>
                                     @endif
                                 </td>
-                                <td>{{ $item->tariff?->materialSpec?->name ?? '-' }}</td>
-                                <td>{{ $item->tariff?->unit?->name ?? '-' }}</td>
+                                <td>{{ $item->material_spec_name ?? $item->tariff?->materialSpec?->name ?? '-' }}</td>
+                                <td>{{ $item->unit_name ?? $item->tariff?->unit?->name ?? '-' }}</td>
                                 <td>{{ number_format((float) $item->volume, 2, ',', '.') }}</td>
                                 <td>Rp {{ number_format((float) $item->unit_price, 0, ',', '.') }}</td>
                                 <td>Rp {{ number_format((float) $item->subtotal, 0, ',', '.') }}</td>
