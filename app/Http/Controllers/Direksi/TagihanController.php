@@ -77,6 +77,12 @@ class TagihanController extends Controller
         $billing->load([
             'opnam.ship',
             'opnam.items',
+            'opnam.items.tariff.unit',
+            'opnam.items.tariff.materialSpec' => fn ($query) => $query->withTrashed()->with([
+                'workType' => fn ($typeQuery) => $typeQuery->withTrashed()->with([
+                    'workCategory' => fn ($categoryQuery) => $categoryQuery->withTrashed(),
+                ]),
+            ]),
             'adjustments.creator',
         ]);
 

@@ -66,10 +66,14 @@
                         <tr>
                             <td>
                                 <strong>{{ $item->description ?: '-' }}</strong>
-                                <br><small class="muted">{{ $item->tariff?->materialSpec?->name ?? '-' }}</small>
+                                <br><small class="muted">
+                                    {{ $item->work_category_name ?? $item->tariff?->materialSpec?->workType?->workCategory?->name ?? '-' }}
+                                    &rsaquo; {{ $item->work_type_name ?? $item->tariff?->materialSpec?->workType?->name ?? '-' }}
+                                    &rsaquo; {{ $item->material_spec_name ?? $item->tariff?->materialSpec?->name ?? '-' }}
+                                </small>
                             </td>
                             <td>{{ $item->lokasi ?: '-' }}</td>
-                            <td class="nowrap">{{ $item->volume }} {{ $item->tariff?->unit?->name ?? '' }}</td>
+                            <td class="nowrap">{{ $item->volume }} {{ $item->unit_name ?? $item->tariff?->unit?->name ?? '' }}</td>
                             <td class="nowrap">{{ $rupiah($item->unit_price) }}</td>
                             <td class="nowrap">{{ $item->faktor_ketebalan ?? 1 }}x</td>
                             <td class="nowrap">{{ $item->faktor_kompleksitas ?? 1 }}x</td>

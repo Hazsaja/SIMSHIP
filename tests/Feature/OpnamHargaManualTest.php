@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\MaterialSpec;
+use App\Models\Billing;
 use App\Models\Opnam;
 use App\Models\OpnamItem;
 use App\Models\Owner;
@@ -162,7 +163,7 @@ test('harga manual wajib disertai alasan meski nominal sama dengan tarif master'
 });
 
 
-test('harga manual ditolak bila material dan satuan belum memiliki tarif master', function () {
+test('harga manual dapat dipakai tanpa tarif untuk data master yang belum memiliki tarif', function () {
     $data = siapkanDataHargaManual();
     $this->actingAs($data['petugas']);
     langkahSatuHargaManual($data);
@@ -182,7 +183,139 @@ test('harga manual ditolak bila material dan satuan belum memiliki tarif master'
             'alasan_harga' => 'Tarif belum tersedia.',
             'description' => 'Tanpa tarif master',
         ]],
-    ])->assertSessionHasErrors('items');
+    ])->assertRedirect(route('petugas.opnams.create', ['step' => 3]));
+
+    $this->post(route('petugas.opnams.store-step'), ['step' => 3]);
+    $this->post(route('petugas.opnams.store-step'), ['step' => 4]);
+    $this->post(route('petugas.opnams.store-step'), ['step' => 5]);
+
+    $item = OpnamItem::firstOrFail();
+    expect($item->tariff_id)->toBeNull()
+        ->and($item->price_source)->toBe('manual')
+        ->and((float) $item->unit_price)->toBe(500.0)
+        ->and((float) $item->subtotal)->toBe(500.0)
+        ->and((float) Opnam::firstOrFail()->total_biaya)->toBe(500.0);
+});
+
+test('wizard menyimpan atribut manual sebagai snapshot tanpa membuat data master', function () {
+    $data = siapkanDataHargaManual();
+    $this->actingAs($data['petugas']);
+    langkahSatuHargaManual($data);
+    $jumlahKategori = WorkCategory::count();
+    $jumlahJenis = WorkType::count();
+    $jumlahMaterial = MaterialSpec::count();
+    $jumlahSatuan = Unit::count();
+
+    $this->post(route('petugas.opnams.store-step'), [
+        'step' => 2,
+        'items' => [[
+            'uid' => 'snapshot-manual',
+            'work_category_mode' => 'manual',
+            'work_category_manual' => 'Kategori transaksi khusus',
+            'work_type_mode' => 'manual',
+            'work_type_manual' => 'Jenis transaksi khusus',
+            'material_spec_mode' => 'manual',
+            'material_spec_manual' => 'Material transaksi khusus',
+            'unit_mode' => 'manual',
+            'unit_manual' => 'Siklus',
+            'volume' => 3,
+            'kompleksitas' => 'low',
+            'price_source' => 'manual',
+            'harga_manual' => '1250.50',
+            'alasan_harga' => 'Harga disepakati khusus transaksi.',
+            'description' => 'Pekerjaan dengan data transaksi manual',
+        ]],
+    ])->assertRedirect(route('petugas.opnams.create', ['step' => 3]));
+
+    $this->post(route('petugas.opnams.store-step'), ['step' => 3]);
+    $this->post(route('petugas.opnams.store-step'), ['step' => 4]);
+    $this->post(route('petugas.opnams.store-step'), ['step' => 5]);
+
+    $item = OpnamItem::firstOrFail();
+    expect($item->tariff_id)->toBeNull()
+        ->and($item->work_category_name)->toBe('Kategori transaksi khusus')
+        ->and($item->work_type_name)->toBe('Jenis transaksi khusus')
+        ->and($item->material_spec_name)->toBe('Material transaksi khusus')
+        ->and($item->unit_name)->toBe('Siklus')
+        ->and($item->price_source)->toBe('manual')
+        ->and((float) $item->unit_price)->toBe(1250.5)
+        ->and((float) $item->subtotal)->toBe(3751.5)
+        ->and((float) Opnam::firstOrFail()->total_biaya)->toBe(3751.5)
+        ->and(WorkCategory::count())->toBe($jumlahKategori)
+        ->and(WorkType::count())->toBe($jumlahJenis)
+        ->and(MaterialSpec::count())->toBe($jumlahMaterial)
+        ->and(Unit::count())->toBe($jumlahSatuan);
+
+    $opnam = Opnam::firstOrFail();
+    $this->get(route('petugas.opnams.edit', $opnam))
+        ->assertOk()
+        ->assertSee('Kategori transaksi khusus')
+        ->assertSee('Jenis transaksi khusus')
+        ->assertSee('Material transaksi khusus')
+        ->assertSee('Siklus');
+
+    $this->put(route('petugas.opnams.items.update', [$opnam, $item]), [
+        'work_category_mode' => 'manual',
+        'work_category_manual' => 'Kategori transaksi khusus',
+        'work_type_mode' => 'manual',
+        'work_type_manual' => 'Jenis transaksi khusus',
+        'material_spec_mode' => 'manual',
+        'material_spec_manual' => 'Material transaksi khusus',
+        'unit_mode' => 'manual',
+        'unit_manual' => 'Siklus',
+        'volume' => 4,
+        'kompleksitas' => 'low',
+        'price_source' => 'manual',
+        'harga_manual' => '100.25',
+        'alasan_harga' => 'Perubahan harga manual transaksi.',
+        'description' => 'Item manual diperbarui',
+    ])->assertRedirect();
+
+    expect((float) $item->fresh()->unit_price)->toBe(100.25)
+        ->and((float) $item->fresh()->subtotal)->toBe(401.0)
+        ->and((float) $opnam->fresh()->total_biaya)->toBe(401.0);
+    $this->actingAs($data['petugas'])
+        ->get(route('petugas.opnams.show', $opnam))
+        ->assertOk()
+        ->assertSee('Kategori transaksi khusus')
+        ->assertSee('Jenis transaksi khusus')
+        ->assertSee('Material transaksi khusus')
+        ->assertSee('Siklus');
+
+    $opnam->update(['status' => Opnam::STATUS_DISETUJUI]);
+    $billing = Billing::create([
+        'opnam_id' => $opnam->id,
+        'status' => Billing::STATUS_MENUNGGU_APPROVAL,
+        'subtotal_amount' => $opnam->total_biaya,
+        'adjustment_amount' => 0,
+        'total_amount' => $opnam->total_biaya,
+    ]);
+    $direksi = User::create([
+        'name' => 'Direksi Snapshot', 'username' => 'direksi-snapshot', 'email' => 'direksi-snapshot@example.com',
+        'password' => 'password', 'role' => 'direksi', 'is_active' => true,
+    ]);
+
+    $this->actingAs($data['admin'])
+        ->get(route('admin.review-opnams.show', $opnam))
+        ->assertOk()
+        ->assertSee('Kategori transaksi khusus')
+        ->assertSee('Jenis transaksi khusus')
+        ->assertSee('Material transaksi khusus')
+        ->assertSee('Siklus');
+
+    $this->actingAs($direksi)
+        ->get(route('direksi.tagihans.show', $billing))
+        ->assertOk()
+        ->assertSee('Kategori transaksi khusus')
+        ->assertSee('Material transaksi khusus')
+        ->assertSee('Siklus');
+
+    $this->actingAs($direksi)
+        ->get(route('repair-history.show', $data['ship']))
+        ->assertOk()
+        ->assertSee('Jenis transaksi khusus')
+        ->assertSee('Material transaksi khusus')
+        ->assertSee('Siklus');
 });
 
 test('item tanpa price_source dibaca sebagai master dan tetap memakai tarif berlaku', function () {
