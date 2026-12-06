@@ -380,9 +380,10 @@ $daftarJenisKapal[] = $shipJenisValue;
         @if ($step === 5)
         <div style="display:flex; gap:8px;">
             <button type="submit" class="btn btn-light">Simpan Draft</button>
-            <button type="button" class="btn btn-primary" disabled title="Menunggu penetapan pemilik PT-07">Kirim untuk Review</button>
+            <button type="submit" class="btn btn-primary" onclick="return confirm('Kirim opnam ini untuk review?')">Kirim untuk Review</button>
         </div>
-        @else
+        @endif
+        @if ($step !== 5)
         <button type="submit" class="btn btn-primary">Lanjutkan →</button>
         @endif
     </div>
@@ -399,20 +400,34 @@ $unitJson = $units->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->values
 $tariffJson = $tariffs->map(fn ($t) => ['material' => $t->material_spec_id, 'unit' => $t->unit_id, 'price' => (float) $t->price, 'effective_from' => (string) $t->effective_from])->values();
 $faktorKetebalanJson = config('opnam.faktor_ketebalan');
 $faktorKompleksitasJson = config('opnam.faktor_kompleksitas');
+$opnamCreateData = [
+'ships' => $shipJson,
+'categories' => $categoryJson,
+'types' => $typeJson,
+'materials' => $materialJson,
+'units' => $unitJson,
+'tariffs' => $tariffJson,
+'faktorKetebalan' => $faktorKetebalanJson,
+'faktorKompleksitas' => $faktorKompleksitasJson,
+'draftItems' => old('items', $draft['items'] ?? []),
+'tanggalOpnam' => $tanggalOpnam ?? null,
+];
 @endphp
+<div id="opnam-create-data" data-config="{{ json_encode($opnamCreateData) }}" hidden></div>
 <script>
-    const ships = @json($shipJson);
-    const categories = @json($categoryJson);
-    const types = @json($typeJson);
-    const materials = @json($materialJson);
-    const units = @json($unitJson);
-    const tariffs = @json($tariffJson);
-    const faktorKetebalan = @json($faktorKetebalanJson);
-    const faktorKompleksitas = @json($faktorKompleksitasJson);
-    const draftItems = @json(old('items', $draft['items'] ?? []));
+    const scriptData = JSON.parse(document.getElementById('opnam-create-data').dataset.config);
+    const ships = scriptData.ships;
+    const categories = scriptData.categories;
+    const types = scriptData.types;
+    const materials = scriptData.materials;
+    const units = scriptData.units;
+    const tariffs = scriptData.tariffs;
+    const faktorKetebalan = scriptData.faktorKetebalan;
+    const faktorKompleksitas = scriptData.faktorKompleksitas;
+    const draftItems = scriptData.draftItems;
     // Tanggal opnam diambil dari session draft supaya tetap tersedia di
     // langkah 2-5, tempat input tanggal tidak dirender.
-    const tanggalOpnamDariDraft = @json($tanggalOpnam ?? null);
+    const tanggalOpnamDariDraft = scriptData.tanggalOpnam;
     const tanggalOpnamInput = document.querySelector('input[name="tanggal_opnam"]');
     const tanggalEfektif = () => tanggalOpnamInput?.value ||
         tanggalOpnamDariDraft ||
