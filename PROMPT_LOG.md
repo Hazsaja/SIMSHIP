@@ -1866,3 +1866,43 @@ Silakan susun rencana teknis berdasarkan keputusan ini. Untuk perubahan ERD, PRD
 **Commands:** artisan test (235/235, 1171 assertions)
 **Manual modifications:** -
 **Notes / follow-up:** Mode: Build. Header kolom menjadi KETEBALAN (mm), sel menampilkan angka input atau '-', ringkasan Final Review menampilkan Ketebalan; faktor_ketebalan dan rumus tidak diubah.
+
+## 2026-12-06 08:55 WIB
+**Pemilik:** Regina
+**AI:** opencode/hy4-flash-free (Hy4 flash Free)
+**Prompt:** ``di bagian estimasi biaya yang tabel perhitungan pindah seperti semula di sebelah kanan, kemudian di tulisan "subtotal sebelum faktor" ganti menjadi "subtotal" saja / di bagian tabel yang besar coba samain isi dan bagiannya seperti tampilan awal tanpa ada angka atau huruf yang keluar dari tabel``
+**Output summary:** Meminta ringkasan perhitungan kembali ke kanan, label "Subtotal sebelum faktor" jadi "Subtotal", serta isi/bagian tabel besar seperti tampilan awal tanpa teks terpotong. Diklarifikasi: kolom tabel = PEKERJAAN, QTY, HARGA SATUAN, KETEBALAN, FAKTOR, SUBTOTAL; FAKTOR tidak dihapus; yang bermasalah adalah kolom kanan terpotong.
+**Files:** resources/views/opnams/create.blade.php, resources/views/opnams/_summary.blade.php
+**Commands:** artisan test --filter=Opnam (79/79, 469 assertions); render Blade step 3 + screenshot headless Chrome 1024px/1280px/1440px (1 item dan 2 item); ukur scrollWidth vs clientWidth
+**Manual modifications:** -
+**Notes / follow-up:** Step 3 kembali ke grid two-col 2.5fr:1fr dengan ringkasan di kanan; tabel 6 kolom (SUMBER HARGA tidak ditampilkan di step ini), min-width 520px, kolom Pekerjaan boleh wrap, FAKTOR menampilkan nilai selain 1x (1x ditulis '-'). Nominal ringkasan nowrap. Di 1280/1440px semua kolom muat; di 1024px tabel scroll horizontal di dalam card. Rumus dan ID tidak diubah.
+
+## 2026-12-06 09:01 WIB
+**Pemilik:** Regina
+**AI:** opencode/hy4-flash-free (Hy4 flash Free)
+**Prompt:** ``faktor yang 1x ga di tulis ya? kenapa di tulis juga?``
+**Output summary:** Menanyakan kenapa tulisan 1x tetap ada. Diklarifikasi: yang dilihat di step 3, dan ingin faktor 1x ditampilkan lagi.
+**Files:** resources/views/opnams/create.blade.php
+**Commands:** artisan test --filter=Opnam (79/79, 469 assertions); render Blade step 3 + screenshot headless Chrome 1280px/1440px
+**Manual modifications:** -
+**Notes / follow-up:** Sel FAKTOR tabel step 3 kembali memakai $formatFaktor(...) tanpa kondisi, sehingga 1x dan 1,15x keduanya tampil. Layout, kolom lain, label Subtotal, dan rumus tidak berubah.
+
+## 2026-12-06 09:05 WIB
+**Pemilik:** Regina
+**AI:** opencode/hy4-flash-free (Hy4 flash Free)
+**Prompt:** ``di bagian final review di tabel detail pekerjaan rp dan angkanya jangan terpisah``
+**Output summary:** Meminta nominal di card Detail Pekerjaan halaman Final Review tidak memisahkan "Rp" dari angka.
+**Files:** resources/views/opnams/create.blade.php
+**Commands:** artisan test --filter=Opnam (79/79, 469 assertions); render Blade step 5 + screenshot headless Chrome 1024px/1280px/1440px
+**Manual modifications:** -
+**Notes / follow-up:** Baris item Final Review diberi gap 12px, div kiri min-width:0, dan nominal white-space:nowrap + flex-shrink:0. Data dan rumus tidak berubah.
+
+## 2026-12-06 09:12 WIB
+**Pemilik:** Regina
+**AI:** opencode/hy4-flash-free (Hy4 flash Free)
+**Prompt:** ``kenapa saat aku masuki harga manual tidak bisa mulu?``
+**Output summary:** Menanyakan kenapa input harga manual selalu gagal. Diklarifikasi: error "must have 2 decimal places" dan nilai yang diketik tanpa desimal (mis. 50000).
+**Files:** app/Http/Controllers/OpnamController.php, tests/Feature/OpnamHargaManualTest.php
+**Commands:** artisan test --filter=Opnam (81/81, 483 assertions); artisan test (237/237, 1185 assertions); tinker untuk membuktikan decimal:2 menolak "50000" dan "1750.5"
+**Manual modifications:** -
+**Notes / follow-up:** Aturan decimal:2 dihapus dari tiga validasi harga_manual (baris 286, 586, 612); numeric + min:0 tetap, pembulatan saat simpan (round(..., 2)) dan cast decimal:2 model tetap dipertahankan. Ditambah tes regresi untuk input bulat dan satu desimal.

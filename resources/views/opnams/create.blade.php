@@ -53,8 +53,12 @@
         .opnam-table th { font-size: 11px; }
         .opnam-table td { font-size: 12px; line-height: 1.35; vertical-align: top; }
         .opnam-table td.angka { white-space: nowrap; }
-        .opnam-table.estimasi-table { min-width: 780px; }
-        .opnam-table .col-pekerjaan { min-width: 220px; }
+        .opnam-table.estimasi-table { min-width: 520px; }
+        .opnam-table.estimasi-table th, .opnam-table.estimasi-table td { padding-left: 5px; padding-right: 5px; }
+        .opnam-table.estimasi-table .col-pekerjaan { min-width: 170px; overflow-wrap: anywhere; }
+        .two-col-wide { grid-template-columns: minmax(0, 2.5fr) minmax(240px, 1fr); }
+        .two-col-wide > div { min-width: 0; }
+        @media (max-width: 760px) { .two-col-wide { grid-template-columns: 1fr; } }
         .opnam-total { font-size: 14px; white-space: nowrap; }
         .item-row .tarif-dasar-row { font-size: 12px; }
         .item-row .tarif-harga, .item-row .item-amount { white-space: nowrap; }
@@ -86,7 +90,7 @@
         @csrf
         <input type="hidden" name="step" value="{{ $step }}">
 
-        <div class="{{ $step === 3 ? 'stack' : 'two-col' }}">
+        <div class="{{ $step === 3 ? 'two-col two-col-wide' : 'two-col' }}">
             <div>
                 @if ($step === 1)
                     <div class="card">
@@ -169,14 +173,13 @@
                         <p style="color:#64748b; font-size:12px; margin:0 0 16px;">Periksa hasil perhitungan berdasarkan tarif yang berlaku.</p>
                         <div class="table-wrap">
                             <table class="opnam-table estimasi-table">
-                                <thead><tr><th>PEKERJAAN</th><th>QTY</th><th>HARGA SATUAN</th><th>SUMBER HARGA</th><th>KETEBALAN (mm)</th><th>FAKTOR KOMPLEKSITAS</th><th>SUBTOTAL</th></tr></thead>
+                                <thead><tr><th>PEKERJAAN</th><th>QTY</th><th>HARGA SATUAN</th><th>KETEBALAN (mm)</th><th>FAKTOR</th><th>SUBTOTAL</th></tr></thead>
                                 <tbody>
                                     @foreach ($draft['items'] ?? [] as $item)
                                         <tr>
                                             <td class="col-pekerjaan"><strong>{{ $item['work_type_name'] }}</strong><br><small style="color:#94a3b8;">{{ $item['material_name'] }}</small></td>
                                             <td class="angka">{{ $formatAngka($item['volume']) }} {{ $item['unit_name'] }}</td>
                                             <td class="angka">{{ $rupiah($item['unit_price']) }}</td>
-                                            <td>{{ ($item['price_source'] ?? 'master') === 'manual' ? 'Manual' : 'Master' }}</td>
                                             <td class="angka">{{ filled($item['ketebalan'] ?? null) ? $item['ketebalan'].' mm' : '-' }}</td>
                                             <td class="angka">{{ $formatFaktor($item['faktor_kompleksitas'] ?? 1) }}</td>
                                             <td class="angka">{{ $rupiah($item['subtotal']) }}</td>
@@ -238,9 +241,9 @@
                         <div class="card" style="background:#fff;">
                             <div style="display:flex; justify-content:space-between;"><strong>Detail Pekerjaan</strong><a href="{{ route('petugas.opnams.create', ['step' => 2]) }}">Ubah</a></div>
                             @foreach ($draft['items'] ?? [] as $i => $item)
-                                <div style="display:flex; justify-content:space-between; margin-top:10px;">
-                                    <div><strong>{{ $i + 1 }}. {{ $item['work_type_name'] }}</strong><br><small style="color:#94a3b8;">{{ $formatAngka($item['volume']) }} {{ $item['unit_name'] }} • {{ $item['material_name'] }} • Ketebalan {{ filled($item['ketebalan'] ?? null) ? $item['ketebalan'].' mm' : '-' }} • Faktor kompleksitas {{ $formatFaktor($item['faktor_kompleksitas'] ?? 1) }}</small></div>
-                                    <strong>{{ $rupiah($item['subtotal']) }}</strong>
+                                <div style="display:flex; justify-content:space-between; gap:12px; margin-top:10px;">
+                                    <div style="min-width:0;"><strong>{{ $i + 1 }}. {{ $item['work_type_name'] }}</strong><br><small style="color:#94a3b8;">{{ $formatAngka($item['volume']) }} {{ $item['unit_name'] }} • {{ $item['material_name'] }} • Ketebalan {{ filled($item['ketebalan'] ?? null) ? $item['ketebalan'].' mm' : '-' }} • Faktor kompleksitas {{ $formatFaktor($item['faktor_kompleksitas'] ?? 1) }}</small></div>
+                                    <strong style="white-space:nowrap; flex-shrink:0;">{{ $rupiah($item['subtotal']) }}</strong>
                                 </div>
                             @endforeach
                         </div>
@@ -253,7 +256,7 @@
                 @endif
             </div>
 
-            <div @if ($step === 3) style="width:100%; max-width:420px; margin-left:auto;" @endif>
+            <div>
                 @include('opnams._summary')
             </div>
         </div>

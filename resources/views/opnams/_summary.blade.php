@@ -8,12 +8,17 @@
     $totalEstimasi = round($totalItem + $adjustment, 2);
     $rupiah = fn ($n) => 'Rp '.number_format((float) $n, 0, ',', '.');
 @endphp
+<style>
+    .summary .row { gap: 10px; }
+    .summary .row > span:last-child { white-space: nowrap; text-align: right; }
+    .summary .total { white-space: nowrap; }
+</style>
 <div class="card">
     <h3 style="margin: 0 0 4px; font-size: 16px;">Estimasi Biaya</h3>
     <p style="color: #64748b; font-size: 12px; margin: 0 0 12px;">Ringkasan perhitungan sementara</p>
     <div class="summary">
         <div class="row"><span>Item pekerjaan</span><span id="item-count">{{ count($items) }} item</span></div>
-        <div class="row"><span>Subtotal sebelum faktor</span><span id="subtotal">{{ $rupiah($subtotalSebelumFaktor) }}</span></div>
+        <div class="row"><span>Subtotal</span><span id="subtotal">{{ $rupiah($subtotalSebelumFaktor) }}</span></div>
         @if ($manualCount > 0)
             <div class="row"><span>Harga manual</span><span>{{ $manualCount }} item</span></div>
         @endif
