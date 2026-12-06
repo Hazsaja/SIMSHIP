@@ -283,7 +283,7 @@ class OpnamController extends Controller
                     'items.*.ketebalan' => ['nullable', 'integer', 'min:0'],
                     'items.*.kompleksitas' => ['required', 'in:low,medium,high'],
                     'items.*.price_source' => ['sometimes', 'nullable', 'in:master,manual'],
-                    'items.*.harga_manual' => ['nullable', 'numeric', 'min:0', 'decimal:2'],
+                    'items.*.harga_manual' => ['nullable', 'numeric', 'min:0'],
                     'items.*.alasan_harga' => ['nullable', 'string'],
                     'items.*.catatan_tambahan' => ['nullable', 'string'],
                     'items.*.description' => ['required', 'string'],
@@ -583,7 +583,7 @@ class OpnamController extends Controller
         }
 
         $validator = Validator::make($data, [
-            'harga_manual' => ['required', 'numeric', 'min:0', 'decimal:2'],
+            'harga_manual' => ['required', 'numeric', 'min:0'],
             'alasan_harga' => ['required', 'string'],
         ]);
 
@@ -609,7 +609,7 @@ class OpnamController extends Controller
             'ketebalan' => ['nullable', 'integer', 'min:0'],
             'kompleksitas' => ['required', 'in:low,medium,high'],
             'price_source' => ['sometimes', 'nullable', 'in:master,manual'],
-            'harga_manual' => ['nullable', 'numeric', 'min:0', 'decimal:2'],
+            'harga_manual' => ['nullable', 'numeric', 'min:0'],
             'alasan_harga' => ['nullable', 'string'],
             'catatan_tambahan' => ['nullable', 'string'],
             'description' => ['required', 'string'],

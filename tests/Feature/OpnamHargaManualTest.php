@@ -102,6 +102,43 @@ test('wizard menyimpan harga manual per item sebagai snapshot dengan tariff_id t
         ->and((float) $opnam->total_biaya)->toBe(3501.0);
 });
 
+dataset('hargaTanpaDuaDesimal', [
+    'bilangan bulat' => ['50000', 50000.0],
+    'satu desimal' => ['1750.5', 1750.5],
+]);
+
+test('harga manual menerima angka tanpa dua desimal', function (string $input, float $tersimpan) {
+    $data = siapkanDataHargaManual();
+    $this->actingAs($data['petugas']);
+    langkahSatuHargaManual($data);
+
+    $this->post(route('petugas.opnams.store-step'), [
+        'step' => 2,
+        'items' => [[
+            'uid' => 'manual-desimal',
+            'work_category_id' => $data['category']->id,
+            'work_type_id' => $data['type']->id,
+            'material_spec_id' => $data['material']->id,
+            'unit_id' => $data['unit']->id,
+            'volume' => 1,
+            'kompleksitas' => 'low',
+            'price_source' => 'manual',
+            'harga_manual' => $input,
+            'alasan_harga' => 'Harga disepakati pemilik.',
+            'description' => 'Harga manual tanpa dua desimal',
+        ]],
+    ])->assertRedirect(route('petugas.opnams.create', ['step' => 3]));
+
+    $this->post(route('petugas.opnams.store-step'), ['step' => 3]);
+    $this->post(route('petugas.opnams.store-step'), ['step' => 4]);
+    $this->post(route('petugas.opnams.store-step'), ['step' => 5]);
+
+    $item = OpnamItem::firstOrFail();
+    expect((float) $item->unit_price)->toBe($tersimpan)
+        ->and((float) $item->subtotal)->toBe($tersimpan)
+        ->and((float) Opnam::firstOrFail()->total_biaya)->toBe($tersimpan);
+})->with('hargaTanpaDuaDesimal');
+
 test('harga manual wajib disertai alasan meski nominal sama dengan tarif master', function () {
     $data = siapkanDataHargaManual();
     $this->actingAs($data['petugas']);
