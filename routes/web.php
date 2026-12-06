@@ -58,6 +58,7 @@ Route::middleware(['auth', 'role:petugas'])
         Route::post('/opnams/create', [OpnamController::class, 'storeStep'])->name('opnams.store-step');
         Route::get('/opnams/{opnam}', [OpnamController::class, 'showPetugas'])->name('opnams.show');
         Route::get('/opnams/{opnam}/edit', [OpnamController::class, 'edit'])->name('opnams.edit');
+        Route::post('/opnams/{opnam}/submit', [OpnamController::class, 'submit'])->name('opnams.submit');
         Route::post('/opnams/{opnam}/items', [OpnamController::class, 'storeItem'])->name('opnams.items.store');
         Route::put('/opnams/{opnam}/items/{item}', [OpnamController::class, 'updateItem'])->name('opnams.items.update');
         Route::delete('/opnams/{opnam}/items/{item}', [OpnamController::class, 'destroyItem'])->name('opnams.items.destroy');

@@ -266,6 +266,9 @@
 
 @push('scripts')
     @php
+        $categoryJson = $categories->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])->values();
+        $typeJson = $workTypes->map(fn ($t) => ['id' => $t->id, 'category' => $t->work_category_id, 'name' => $t->name])->values();
+        $materialJson = $materialSpecs->map(fn ($m) => ['id' => $m->id, 'type' => $m->work_type_id, 'name' => $m->name])->values();
         $unitJson = $units->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->values();
         $tariffJson = $tariffs->map(fn ($t) => [
             'material' => $t->material_spec_id,
@@ -274,11 +277,24 @@
         ])->values();
     @endphp
     <script>
+        const categories = @json($categoryJson);
+        const types = @json($typeJson);
+        const materials = @json($materialJson);
         const units = @json($unitJson);
         const tariffs = @json($tariffJson);
         const tanggalOpnam = @json($tanggalOpnam ? $tanggalOpnam->toDateString() : now()->toDateString());
         const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+        const options = (list, selected, valueKey, labelKey, filter) => list
+            .filter(filter || (() => true))
+            .map((o) => `<option value="${o[valueKey]}" ${String(o[valueKey]) === String(selected) ? 'selected' : ''}>${esc(o[labelKey])}</option>`)
+            .join('');
+
+        const typeOptions = (category, selected) => '<option value="">-- Pilih --</option>' + options(types, selected, 'id', 'name', (t) => String(t.category) === String(category));
+        const materialOptions = (type, selected) => '<option value="">-- Pilih --</option>' + options(materials, selected, 'id', 'name', (m) => String(m.type) === String(type));
+
+        // Satuan mengikuti material yang dipilih dan tarif yang berlaku pada
+        // tanggal opnam, sama seperti form pencatatan opnam.
         const unitOptions = (material, selected) => {
             const tarifMaterial = material
                 ? tariffs

@@ -380,7 +380,8 @@ $daftarJenisKapal[] = $shipJenisValue;
         @if ($step === 5)
         <div style="display:flex; gap:8px;">
             <button type="submit" class="btn btn-light">Simpan Draft</button>
-            <button type="submit" class="btn btn-primary" onclick="return confirm('Kirim opnam ini untuk review?')">Kirim untuk Review</button>
+            <button type="submit" name="aksi" value="kirim" class="btn btn-primary"
+                    onclick="return confirm('Kirim opnam ini untuk ditinjau Admin? Setelah dikirim, item tidak lagi dapat diubah.')">Kirim untuk Review</button>
         </div>
         @endif
         @if ($step !== 5)

@@ -13,7 +13,14 @@
             <h1>{{ $opnam->opnam_number }}</h1>
             <p class="subtitle">{{ $opnam->ship?->name }} &nbsp;•&nbsp; Jenis Kapal: {{ $opnam->jenis_kapal ?: '-' }} &nbsp;•&nbsp; {{ $opnam->tanggal_opnam?->format('d M Y') }} &nbsp;•&nbsp; Estimasi {{ $rupiah($opnam->total_biaya) }}</p>
         </div>
-        <a href="{{ route('petugas.opnams.index') }}" class="btn btn-light">← Kembali</a>
+        <div style="display:flex; gap:8px; align-items:center;">
+            <a href="{{ route('petugas.opnams.index') }}" class="btn btn-light">← Kembali</a>
+            <form method="POST" action="{{ route('petugas.opnams.submit', $opnam) }}"
+                  onsubmit="return confirm('Kirim opnam ini untuk ditinjau Admin? Setelah dikirim, item tidak lagi dapat diubah.')">
+                @csrf
+                <button type="submit" class="btn btn-primary">Kirim untuk Review</button>
+            </form>
+        </div>
     </div>
 
     @if (session('status'))
