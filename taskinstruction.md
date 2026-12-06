@@ -95,7 +95,7 @@ Selain tabel ini, **tidak diizinkan** sampai pengguna mengonfirmasi.
 
 | ID | Dari | Ke | Pemicu | Pemilik | Catatan |
 |---|---|---|---|---|---|
-| ST-01 | (baru) / `draft` | `menunggu_review` | PT-07 (isi `submitted_at`) | Di luar tupoksi | Parkir |
+| ST-01 | (baru) / `draft` | `menunggu_review` | PT-07 (isi `submitted_at`) | Regina | Tombol kirim di wizard dan draft tersimpan; keputusan 2026-12-06 |
 | ST-02 | `menunggu_review` | `perlu_revisi` | AD-09 (catatan wajib) | Hazel | |
 | ST-03 | `menunggu_review` | `menunggu_approval_direksi` | AD-08 (isi `forwarded_at`) | Hazel | Konfirmasi nama status |
 | ST-04 | `perlu_revisi` | `menunggu_review` | PT-09 | Di luar tupoksi | Parkir, tersirat |
@@ -255,7 +255,7 @@ Migrasi harus mengikuti urutan FK. Jangan membuat migrasi yang merujuk tabel yan
 
 **Tabel:** `OPNAMS` (DB-09), `OPNAM_ITEMS` (DB-10), `OPNAM_ATTACHMENTS` (DB-11).
 
-**Use case:** PT-01, PT-02, PT-03, PT-04, PT-05, PT-06, AD-05.
+**Use case:** PT-01, PT-02, PT-03, PT-04, PT-05, PT-06, PT-07, AD-05.
 
 **Aturan bisnis:** BR-11, BR-12, BR-13, BR-14, BR-26, BR-27.
 
@@ -287,7 +287,7 @@ Migrasi harus mengikuti urutan FK. Jangan membuat migrasi yang merujuk tabel yan
 
 **Jangan**
 
-- Jangan mengerjakan PT-07, PT-08, PT-09 (Bagian 6).
+- Jangan mengerjakan PT-09 (Bagian 6).
 - Jangan menghitung ulang `unit_price`, `subtotal`, atau `total_biaya` dari tarif master setelah tersimpan.
 
 ---
@@ -340,7 +340,7 @@ ST-08, tempat alasan penolakan, alur setelah penolakan, otoritas status opnam da
 
 | No | Item | Keputusan yang dibutuhkan |
 |---|---|---|
-| 1 | PT-07, PT-08, PT-09, ST-01, ST-04 (alur pengajuan dan perbaikan opnam oleh Petugas) | Tentukan pemilik |
+| 1 | PT-09, ST-04 (alur perbaikan opnam oleh Petugas) | Tentukan pemilik |
 | 2 | AD-07, DR-03 (revisi data opnam oleh Admin dan Direksi) | Tentukan pemilik |
 | 3 | AD-12, DR-10 (revisi invoice) | Sudah diputuskan 2026-11-26: Hazel, hanya sebelum terbit |
 | 4 | PT-11, AD-15, DR-17 (ekspor riwayat aktivitas ke PDF) | Tentukan pemilik |
@@ -350,7 +350,7 @@ ST-08, tempat alasan penolakan, alur setelah penolakan, otoritas status opnam da
 | 8 | Mesin ekspor PDF/Excel bersama | Sudah diputuskan 2026-11-26: mesin PDF milik Hazel (dompdf), ekspor Excel belum diputuskan |
 | 9 | Middleware dan policy | Sudah ditetapkan ke Halvina, konfirmasi tim |
 
-Catatan: item 1 membuat Petugas belum bisa mengajukan opnam lewat UI. Alur review Hazel diuji lewat data opnam berstatus `menunggu_review`. Item 5 sudah diputuskan, sehingga tagihan dapat dibuat otomatis.
+Catatan: pengajuan opnam (PT-07/ST-01) sudah tersedia lewat UI sejak 2026-12-06; perbaikan opnam yang dikembalikan (PT-09/ST-04) masih parkir. Alur review Hazel dapat memakai opnam yang diajukan Petugas. Item 5 sudah diputuskan, sehingga tagihan dapat dibuat otomatis.
 
 ---
 

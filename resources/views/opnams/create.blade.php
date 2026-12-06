@@ -271,7 +271,8 @@
             @if ($step === 5)
                 <div style="display:flex; gap:8px;">
                     <button type="submit" class="btn btn-light">Simpan Draft</button>
-                    <button type="button" class="btn btn-primary" disabled title="Menunggu penetapan pemilik PT-07">Kirim untuk Review</button>
+                    <button type="submit" name="aksi" value="kirim" class="btn btn-primary"
+                            onclick="return confirm('Kirim opnam ini untuk ditinjau Admin? Setelah dikirim, item tidak lagi dapat diubah.')">Kirim untuk Review</button>
                 </div>
             @else
                 <button type="submit" class="btn btn-primary">Lanjutkan →</button>
