@@ -186,13 +186,13 @@ Modul Opnam hanya mengerjakan tabel `OPNAMS`, `OPNAM_ITEMS`, `OPNAM_ATTACHMENTS`
 Aturan pelaksanaan:
 - Modul lain dibaca saja. Jangan mengubah migrasi, model, atau policy milik modul lain, dan jangan mengubah struktur `STATUS_HISTORIES`.
 - Perubahan basis data hanya lewat migrasi baru yang aditif (kolom baru nullable atau punya default). Jangan mengubah nama, tipe, atau constraint kolom ERD. Migrasi memeriksa keberadaan kolom (`hasColumn`) sebelum menambah, supaya tidak ada kolom ganda.
-- Item yang belum punya pemilik di `tupoksi.md` (PT-07, PT-08, PT-09, AD-07, DR-03, ST-01, ST-04) tidak dikerjakan di sini. Modul Opnam hanya menyediakan service kalkulasi yang dapat dipakai pemiliknya kelak.
+- Item yang belum punya pemilik di `tupoksi.md` (PT-09, AD-07, DR-03, ST-04) tidak dikerjakan di sini. PT-07/ST-01 (pengajuan) dan PT-08 (Opname Saya) menjadi milik Regina sejak 2026-12-06; modul Opnam hanya menyediakan service kalkulasi yang dapat dipakai pemiliknya kelak.
 
 #### 3.10.2 Informasi kapal dan opnam (langkah 1)
 
 | Field | Sumber | Aturan |
 |---|---|---|
-| Kapal | Pilih dari `SHIPS` | Wajib (BR-11) |
+| Kapal | Pilih dari `SHIPS` atau input manual | Wajib (BR-11). Input gabungan: kapal master mengisi data otomatis; kapal baru ditambahkan ke `SHIPS` saat draft disimpan (keputusan Pemilik 2026-12-05) |
 | Pemilik | `OWNERS.name` lewat `SHIPS` | Tampil otomatis, tidak dapat diubah |
 | Nomor lambung | `SHIPS.hull_number` | Tampil otomatis, tidak dapat diubah |
 | Jenis kapal | Input Petugas, disimpan di `OPNAMS.jenis_kapal` | 6.7 no. 3. Daftar nilai **[TERBUKA]**, Bagian 9 no. 18 |
@@ -214,9 +214,11 @@ Alur pengisian satu item:
 2. Sistem mencari tarif: baris `TARIFFS` untuk material itu dengan `effective_from` terbaru yang tidak melewati `tanggal_opnam` (BR-31).
 3. Sistem menampilkan satuan dan harga dari tarif tersebut.
 4. Petugas mengisi volume, ketebalan, kompleksitas, lokasi, dan keterangan.
-5. Sistem menampilkan pratinjau faktor dan subtotal. Item disimpan dengan `tariff_id` dan snapshot harga.
+5. Untuk tiap atribut pekerjaan (kategori, jenis, material, satuan), Petugas memilih data master atau mengetik nilai khusus transaksi. Nilai manual hanya disimpan sebagai snapshot item dan tidak membuat atau mengubah baris master.
+6. Petugas memilih sumber harga: `master` memerlukan tarif berlaku; `manual` memakai harga yang diinput Petugas dan dapat digunakan tanpa tarif master. Jika atribut pekerjaan seluruhnya master dan tarif tersedia, `tariff_id` tetap dapat disimpan sebagai pembanding pada harga manual. Jika item memiliki atribut manual atau tidak memiliki tarif, `tariff_id` bernilai NULL.
+7. Sistem menampilkan pratinjau faktor dan subtotal. Item disimpan dengan `price_source`, snapshot harga, serta snapshot nama kategori, jenis, material, dan satuan.
 
-Aturan: BR-33, BR-34, BR-35 dan BR-28 berlaku. Jika satu material punya tarif berlaku dengan lebih dari satu satuan, Petugas memilih satuan **[REKOMENDASI]**. Mengubah tarif di master setelah item tersimpan tidak mengubah item tersebut (BR-10).
+Aturan: BR-31 sampai BR-36 dan BR-28 berlaku. Jika satu material punya tarif berlaku dengan lebih dari satu satuan, Petugas memilih satuan **[REKOMENDASI]**. Mengubah tarif atau nama master setelah item tersimpan tidak mengubah snapshot item (BR-10).
 
 #### 3.10.4 Rumus kalkulasi (PT-05)
 
@@ -226,6 +228,7 @@ total_biaya   = jumlah subtotal_item semua item
 ```
 
 - `faktor_ketebalan` dan `faktor_kompleksitas` bernilai 1 bila input terkait tidak diisi. Item lama dan item tanpa faktor menghasilkan `volume x unit_price`, sama seperti sebelum penambahan ini.
+- `unit_price` dapat berasal dari tarif master (`price_source = master`) atau input Petugas per item (`price_source = manual`, maksimal 2 desimal). Harga manual tidak memerlukan tarif master. Alasan harga manual wajib diisi di `catatan_tambahan`; snapshot tidak dihitung ulang dari master (BR-36).
 - Pembulatan **[TERBUKA]**, Bagian 9 no. 21. Default sementara: `subtotal_item` dibulatkan 2 desimal dan `total_biaya` adalah jumlah dari nilai yang sudah dibulatkan.
 - Contoh (angka ilustrasi): volume 10, `unit_price` 100.000, faktor ketebalan 1,2, faktor kompleksitas 1,1 menghasilkan `subtotal` 1.320.000.
 - Sumber nilai faktor **[TERBUKA]**, Bagian 9 no. 14, 19, 20, 23. Sampai diputuskan, modul Opnam memakai konfigurasi milik sendiri (`config/opnam.php`) yang memetakan input ketebalan dan tingkat kompleksitas ke faktor. Isi awal konfigurasi kosong, sehingga semua faktor bernilai 1. Jika master faktor disediakan kemudian, sumber nilai berpindah ke master itu tanpa mengubah kolom di `OPNAM_ITEMS`.
@@ -381,11 +384,12 @@ Transisi yang tidak tercantum tidak diizinkan.
 | BR-28 | Item opnam hanya dapat ditambah, diubah, atau dihapus sesuai tabel "Kapan data boleh diubah" (4.6). |
 | BR-29 | Tagihan yang ditolak dapat diajukan ulang. |
 | BR-30 | Riwayat Perubahan hanya dapat diakses Admin dan Direksi. Riwayat Aktivitas dapat diakses semua role. |
-| BR-31 | Tarif yang dipakai item opnam adalah tarif berlaku pada saat item dibuat, lalu dibekukan di `unit_price` **[REKOMENDASI]**: tarif dengan `effective_from` terbaru yang tidak lebih dari tanggal opnam. |
+| BR-31 | Item dengan `price_source = master` harus memakai tarif berlaku pada saat item dibuat, lalu membekukan harga di `unit_price`: tarif dengan `effective_from` terbaru yang tidak lebih dari tanggal opnam. Item dengan `price_source = manual` tidak memerlukan tarif master; bila atribut item seluruhnya master dan tarif tersedia, `tariff_id` boleh disimpan sebagai pembanding. |
 | BR-32 | `subtotal` item = `volume` x `unit_price` x `faktor_ketebalan` x `faktor_kompleksitas`. Faktor bernilai 1 bila tidak diisi. `total_biaya` = jumlah `subtotal` semua item **[REKOMENDASI]**. |
-| BR-33 | Material tanpa tarif berlaku pada `tanggal_opnam`: item tidak dapat disimpan dan harga tidak diisi nol **[REKOMENDASI]**. |
-| BR-34 | Kategori, jenis pekerjaan, dan material pada item ditelusuri dari `tariff_id` dan tidak disimpan ulang di `OPNAM_ITEMS`. |
+| BR-33 | Item bersumber harga master hanya dapat disimpan bila tarif berlaku pada `tanggal_opnam` tersedia. Item bersumber harga manual dapat disimpan tanpa tarif master bila harga manual valid; harga tidak boleh diisi nol secara otomatis. |
+| BR-34 | Item yang memakai master menyimpan `tariff_id` bila tarif tersedia. Semua item menyimpan snapshot nama kategori, jenis pekerjaan, material, dan satuan di `OPNAM_ITEMS`; snapshot manual tidak membuat atau mengubah data master dan digunakan agar transaksi tetap terbaca tanpa relasi tarif. |
 | BR-35 | Mengubah material pada item mencari ulang tarif dan memperbarui `unit_price`. Mengubah hanya volume atau faktor tidak mengubah `unit_price` **[REKOMENDASI]**. |
+| BR-36 | Petugas dapat memilih `price_source = manual` dan menginput `unit_price` serta alasan untuk item transaksi. Harga hanya berlaku pada item tersebut, disimpan sebagai snapshot, tidak membuat/mengubah `TARIFFS`, dan tidak memerlukan tarif master. `tariff_id` tetap diisi bila tersedia sebagai pembanding; bila tidak tersedia nilainya NULL. Alasan wajib diisi meski nominal sama dengan tarif. |
 
 ---
 
@@ -415,7 +419,7 @@ Sumber: ERD revisi (17 tabel, 24 relasi) ditambah Bagian 6.7. Panjang string dan
 
 **OPNAMS**: `id` PK; `opnam_number` UK; `ship_id` FK; `created_by` FK USERS; `status` (draft, menunggu_review, perlu_revisi, menunggu_approval_direksi, ditolak, disetujui, dokumen_terbit); `submitted_at` nullable; `forwarded_at` nullable; `tanggal_opnam` date; `catatan` text nullable; `total_biaya` decimal (snapshot); `created_at`; `updated_at`.
 
-**OPNAM_ITEMS**: `id` PK; `opnam_id` FK; `tariff_id` FK; `volume` decimal; `unit_price` decimal (snapshot); `subtotal` decimal (snapshot); `description` text nullable; `sort_order` int; `lokasi` string nullable; `created_at`; `updated_at`.
+**OPNAM_ITEMS**: `id` PK; `opnam_id` FK; `tariff_id` FK nullable; `work_category_name` string nullable (snapshot); `work_type_name` string nullable (snapshot); `material_spec_name` string nullable (snapshot); `unit_name` string nullable (snapshot); `volume` decimal; `unit_price` decimal (snapshot); `subtotal` decimal (snapshot); `description` text nullable; `sort_order` int; `lokasi` string nullable; `created_at`; `updated_at`.
 
 **OPNAM_ATTACHMENTS**: `id` PK; `opnam_item_id` FK; `uploaded_by` FK USERS; `file_path`; `original_name`; `mime_type`; `file_size` int (byte); `keterangan` text nullable; `created_at`; `updated_at`.
 
@@ -446,7 +450,7 @@ Kolom "role" di tampilan diambil dari `USERS.role`. Kolom "modul" diturunkan dar
 | MATERIAL_SPECS.work_type_id | WORK_TYPES |
 | TARIFFS.material_spec_id, unit_id, created_by | MATERIAL_SPECS, UNITS, USERS |
 | OPNAMS.ship_id, created_by | SHIPS, USERS |
-| OPNAM_ITEMS.opnam_id, tariff_id | OPNAMS, TARIFFS |
+| OPNAM_ITEMS.opnam_id, tariff_id (nullable) | OPNAMS, TARIFFS |
 | OPNAM_ATTACHMENTS.opnam_item_id, uploaded_by | OPNAM_ITEMS, USERS |
 | STATUS_HISTORIES.changed_by | USERS (nullable) |
 | STATUS_HISTORIES.statusable_* | polimorfik |
@@ -474,6 +478,8 @@ Berikut hal yang dibutuhkan PRD tetapi belum ada di ERD. Menurut keputusan, PRD 
 | 3 | `OPNAMS.jenis_kapal` string nullable | Opnam perlu mencatat jenis kapal. Disimpan di `OPNAMS` sebagai nilai saat opnam supaya tabel `SHIPS` tidak berubah | Perlu konfirmasi, daftar nilai **[TERBUKA]**, lihat Bagian 9 no. 18 |
 | 4 | `OPNAM_ITEMS.ketebalan` decimal nullable; `OPNAM_ITEMS.kompleksitas` string nullable; `OPNAM_ITEMS.faktor_ketebalan` dan `faktor_kompleksitas` decimal default 1 (snapshot) | Perhitungan ketebalan pelat dan kompleksitas pekerjaan butuh tempat input dan hasil di item opnam, tanpa mengubah `TARIFFS` | **[TERBUKA]**, lihat Bagian 9 no. 14, 19, 20, 23 |
 | 5 | Kolom pekerjaan tambahan permintaan client di `OPNAM_ITEMS` atau `OPNAMS` | Permintaan client | **[TERBUKA]**, lihat Bagian 9 no. 22 |
+| 6 | `OPNAM_ITEMS.price_source` (`master`/`manual`, default `master`) | Harga satuan manual per item tanpa mengubah `TARIFFS`; `unit_price` tetap snapshot | Disetujui dan diterapkan |
+| 7 | `OPNAM_ITEMS.tariff_id` nullable dan snapshot `work_category_name`, `work_type_name`, `material_spec_name`, `unit_name` | Item dengan atribut manual dan harga manual dapat disimpan tanpa master/tarif; nama master maupun manual tetap terbaca sebagai snapshot transaksi | Disetujui tim dan diterapkan 2026-12-06; migration serta integrasi terverifikasi |
 
 Tidak ada tabel baru. Alasan penolakan, catatan pengembalian, dan riwayat revisi invoice memakai tabel yang sudah ada.
 
@@ -573,7 +579,7 @@ Agent harus bertanya sebelum mengerjakan bagian terkait.
 | DB-07 | MATERIAL_SPECS | Anisa | Selesai | Seeder master idempotent terintegrasi setelah WorkTypeSeeder; 271 MaterialSpec aktif pada 30 WorkType; tanpa soft-deleted, duplikat, atau orphan; MaterialSpecTest 13/13 lulus. |
 | DB-08 | TARIFFS | Anisa | Dikerjakan | Implementasi TariffSeeder selesai dan idempotent; 81 tarif dibuat dengan `effective_from=2019-01-01`. Data tarif masih parsial: 403 nilai tertunda karena pemetaan MaterialSpec/Unit belum dapat dipastikan. Rincian di prompt_history_anisa.md. |
 | DB-09 | OPNAMS | Regina | Selesai | Migrasi & model: `tanggal_opnam`, `catatan`, `total_biaya`, 7 konstanta status. `jenis_kapal` tersalin dari `SHIPS` saat simpan draft; `lokasi` & `adjustment_amount` di luar ERD (permintaan 2026-11-25). |
-| DB-10 | OPNAM_ITEMS | Regina | Selesai | `lokasi`, `faktor`, `ketebalan`, `kompleksitas`, `catatan_tambahan`; snapshot `unit_price`/`subtotal` diuji kebal terhadap perubahan tarif. |
+| DB-10 | OPNAM_ITEMS | Regina (delegasi implementasi kepada Anisa) | Selesai | Persetujuan tim 2026-12-06; `tariff_id` nullable dan empat nama snapshot diterapkan. Migration MySQL lokal berhasil; sebelum migration backup penuh dipulihkan pada schema sementara. Data lama saat migration 0 item, sehingga tidak ada baris backfill; nama historis yang sudah berubah tidak dapat direkonstruksi. Suite 239/239 lulus. |
 | DB-11 | OPNAM_ATTACHMENTS | Regina | Selesai | Migrasi & model: `keterangan`, `file_size` = `integer` (byte); terverifikasi via `db:table`. |
 | DB-12 | STATUS_HISTORIES | Hazel | Selesai | Pemilik tunggal diputuskan 2026-11-26; struktur tidak diubah, dipakai opnam dan tagihan. |
 | DB-13 | BILLINGS | Hazel | Selesai | Dibuat otomatis saat AD-08, nomor `BLG-{id}`. |
@@ -592,12 +598,12 @@ Agent harus bertanya sebelum mengerjakan bagian terkait.
 | UC-U4 | Melihat Dashboard | Halvina | Belum | |
 | UC-U5 | Melihat dan Mengubah Profil | Halvina | Belum | Profil untuk ketiga role. |
 | PT-01 | Mencatat Opnam Pekerjaan | Regina | Selesai | Wizard 5 langkah; langkah 1 wajib kapal/tanggal/`lokasi` (2 dock tanpa placeholder); catatan tidak ditampilkan (kolom tetap); `jenis_kapal` tersalin dari `SHIPS`. |
-| PT-02 | Memilih Data Kapal | Regina | Selesai | Kapal wajib (BR-11); pemilik dan nomor lambung terisi otomatis. |
-| PT-03 | Menambahkan Detail Pekerjaan | Regina | Selesai | Item draft dapat ditambah, diubah, dan dihapus oleh pemiliknya; `unit_price` dicari ulang hanya bila material/satuan diubah (BR-35). |
+| PT-02 | Memilih Data Kapal | Regina | Selesai | Kapal wajib (BR-11); input gabungan: pilih master `SHIPS` (pemilik/lambung terisi otomatis) atau isi manual; kapal baru dibuat di `SHIPS` saat draft disimpan (keputusan Pemilik 2026-12-05). |
+| PT-03 | Menambahkan Detail Pekerjaan | Regina (delegasi implementasi kepada Anisa) | Selesai | Jalur master dan manual transaction-only; snapshot atribut tidak menulis master. `price_source` manual Regina dipertahankan; item tanpa tarif dapat menyimpan `tariff_id=NULL`. Integrasi detail, review, tagihan, riwayat, dan revisi; Feature Test dan suite 239/239 lulus. |
 | PT-04 | Mengunggah Foto/Bukti Pekerjaan | Regina | Selesai | Upload per item via UID (`bukti[uid][]`); JPG/PNG/PDF ≤10 MB; format, ukuran, dan disk dari `config/opnam.php`. |
-| PT-05 | Melihat Perhitungan Biaya | Regina | Selesai | `subtotal = volume × unit_price × faktor`; ketebalan 1x, kompleksitas low 1,00x / medium 1,10x / high 1,15x; `total_biaya = Σsubtotal + adjustment_amount`; pembulatan 2 desimal; snapshot beku. |
+| PT-05 | Melihat Perhitungan Biaya | Regina (delegasi implementasi kepada Anisa) | Selesai | Backend menghitung subtotal dengan `OpnamCostCalculator` untuk harga master/manual, faktor tetap diterapkan, total menghitung ulang subtotal plus adjustment. Suite 239/239 lulus. |
 | PT-06 | Menyimpan Draft Opnam | Regina | Selesai | Nomor `OPN-{tahun}-{3 digit}` via `OpnamNumberGenerator` dalam transaksi dengan kunci baris; status persis `draft`. |
-| PT-07 | Mengajukan Opnam untuk Review | Di luar tupoksi | Belum | Lihat 10.5 |
+| PT-07 | Mengajukan Opnam untuk Review | Regina | Selesai | Tombol Kirim untuk Review di akhir wizard dan di halaman edit draft; status `menunggu_review`, `submitted_at` diisi, masuk antrean review Admin (BR-15). |
 | PT-08 | Melihat Status Pengajuan | Regina | Selesai | Opname Saya: hanya opnam milik petugas login; pencarian, filter status/tanggal, paginasi (BR-27). |
 | PT-09 | Memperbaiki Opnam yang Dikembalikan | Di luar tupoksi | Belum | Lihat 10.5 |
 | PT-10 | Melihat Riwayat Aktivitas | Rifqy | Belum | Cakupan: seluruh aktivitas (PRD 3.3) |
@@ -641,7 +647,7 @@ Agent harus bertanya sebelum mengerjakan bagian terkait.
 
 | ID | Transisi | Pemilik | Status | Catatan |
 |---|---|---|---|---|
-| ST-01 | Opnam: `draft` → `menunggu_review` | Di luar tupoksi | Belum | PT-07, lihat 10.5 |
+| ST-01 | Opnam: `draft` → `menunggu_review` | Regina | Selesai | PT-07, keputusan 2026-12-06; `submitted_at` diisi dan `STATUS_HISTORIES` dicatat. |
 | ST-02 | Opnam: `menunggu_review` → `perlu_revisi` | Hazel | Selesai | AD-09 |
 | ST-03 | Opnam: `menunggu_review` → `menunggu_approval_direksi` | Hazel | Selesai | AD-08 |
 | ST-04 | Opnam: `perlu_revisi` → `menunggu_review` | Di luar tupoksi | Belum | PT-09, sudah diputuskan, lihat 10.5 |
@@ -658,7 +664,7 @@ Item berikut tidak tercantum di tugas anggota mana pun, atau pemiliknya belum je
 
 | No | Item | Alasan belum ada di tupoksi | Keputusan yang dibutuhkan |
 |---|---|---|---|
-| 1 | PT-07, PT-09, ST-01, ST-04 | Alur pengajuan dan perbaikan opnam oleh Petugas belum masuk tugas siapa pun | Tentukan pemilik. PT-08 (Opname Saya) sudah menjadi milik Regina. |
+| 1 | PT-09, ST-04 | Alur perbaikan opnam oleh Petugas belum masuk tugas siapa pun | Tentukan pemilik. PT-07/ST-01 menjadi milik Regina sejak 2026-12-06; PT-08 (Opname Saya) sudah menjadi milik Regina. |
 | 2 | AD-07, DR-03 | Revisi data opnam oleh Admin dan Direksi belum masuk tugas siapa pun | Tentukan pemilik |
 | 3 | AD-12, DR-10 | Revisi invoice | Selesai: menjadi milik Hazel, revisi hanya sebelum terbit |
 | 4 | PT-11, AD-15, DR-18 | Ekspor riwayat aktivitas belum masuk tugas siapa pun | Tentukan pemilik |

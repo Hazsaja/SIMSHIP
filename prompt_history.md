@@ -546,3 +546,238 @@ seperti ini ga perlu lagi
 ## 2026-11-27 22:11 WIB
 
 **Regina:** jalankan
+
+---
+
+## 2026-12-05 10:05 WIB
+
+**Regina:** Pada user petugas pada form pembuatan opname di tahap 1 di data kapal. Pada form data kapal tersebut diubah menjadi input gabungan yang dimana sebelumnya adalah berupa dropdown. Alasan mengubah menjadi gabungan agar data master yang sudah tersedia dapat dipilih melalui dropdown, sedangkan data kapal yang tidak tersedia pada data master dapat melakukan input manual.
+
+---
+
+## 2026-12-05 10:23 WIB
+
+**Regina:** Pada form tersebut terdapat case dimana saat menginput manual data kapal itu tetap harus memilih data kapal yang di dropdown? bukan kah seharusnya hanya memilih salah satu saja? yaitu petugas memilih ingin menggunakan input melalui dropdown atau manual input.
+
+---
+
+## 2026-12-05 11:18 WIB
+
+**Rifqy:** Di user petugas terdapat fitur data kapal yang dimana tertera nama kapal hingga kepemilikannya. Namun terdapat tombol aksi riwayat. Jadi hapus saja aksi tombol riwayat tersebut.
+
+---
+
+## 2026-12-05 13:30 WIB
+
+**Regina:** catat seluruh percakapan saya di prompt ya
+
+---
+
+## 2026-12-05 13:30 WIB
+
+**Regina:** di dua duanya
+
+## 2026-12-05 15:42 WIB
+
+**Regina:** 1. kategori pekerjaan 
+2. jenis pekerjaan
+3. material
+4. satuan 
+5. Diskon Harga opname
+6. Markup Harga opname
+
+(apalagi coba yg perlu diinput manual)
+dan harga, temen saya mau bikin manual bagian ini. temem aku rifqy sudah mengubah informasi kapal dapat di isi manual, bagaimana dengan harga?
+
+---
+
+## 2026-12-05 15:45 WIB
+
+**Regina:** untuk bagian saya harga yang bisa di buat manual apa?
+
+---
+
+## 2026-12-05 15:48 WIB
+
+**Regina:** ini harga saya berarti ga bisa manual?
+
+---
+
+## 2026-12-05 15:49 WIB
+
+**Regina:** kalo bikin 2 tampilan seperti bagian 1 gimana?
+
+---
+
+## 2026-12-05 15:54 WIB
+
+**Regina:** saya mau minta pendapat teman saya bagaimana ya?
+
+---
+
+## 2026-12-05 21:08 WIB
+
+**Regina:** Menurutku kita pilih opsi C.
+
+Aku tidak menyarankan opsi A karena form opname Petugas tidak seharusnya membuat atau mengubah data master TARIFFS. Untuk opsi B, penggunaan unit_price sebagai snapshot sebenarnya bisa, tetapi harus ada penanda apakah harga berasal dari master atau input manual.
+
+Usulku:
+- Tambahkan `price_source` dengan nilai `master` atau `manual`.
+- `unit_price` tetap digunakan untuk menyimpan harga akhir sebagai snapshot.
+- `tariff_id` boleh NULL jika tarif master memang belum tersedia.
+- Jika tarif master tersedia tetapi Petugas menggunakan harga manual, tariff_id tetap bisa menyimpan referensi tarif master sebagai pembanding.
+- Petugas boleh menginput harga manual hanya pada transaksi opname, bukan mengubah tarif dasar di master.
+- Jika harga manual berbeda dari tarif master, wajib ada alasan/catatan untuk pemeriksaan Admin.
+
+Kalau material dan satuan sudah punya tarif, mode manual tidak harus dinonaktifkan, tetapi perlu alasan jika Petugas memilih harga berbeda.
+
+Karena ini mengubah struktur dan aturan PRD, kita konfirmasi dulu ke tim sebelum implementasi ya. 
+
+---
+
+## 2026-12-05 21:12 WIB
+
+**Regina:** itu balesan dari anisa, gimana saya fokus ke bagian saya aja tanpa pegang bagian yang lain
+
+---
+
+## 2026-12-05 21:23 WIB
+
+**Regina:** ada yang perlu di tanyakan ke anisa dulu?
+
+---
+
+## 2026-12-05 21:25 WIB
+
+**Regina:** yang ke bagian hazel tadi, sudah setuju. sekarang lagi nunggu konfirmasi dari anisa
+
+---
+
+## 2026-12-05 21:30 WIB
+
+**Regina:** keputusan belum bisa di ambil nih, paling bikin harga per item aja
+
+---
+
+## 2026-12-05 21:32 WIB
+
+**Regina:** Pilih nomor 1, Harga satuan per item.
+
+Maksudku Petugas bisa menginput harga satuan (`unit_price`) secara manual untuk setiap item pekerjaan di langkah 2 wizard opname jika diperlukan, sebagai alternatif dari harga yang otomatis diambil dari TARIFFS.
+
+Harga manual tersebut hanya berlaku untuk transaksi opname terkait dan disimpan sebagai snapshot, bukan membuat atau mengubah data tarif master TARIFFS. 
+ini katanya
+
+---
+
+## 2026-12-05 21:38 WIB
+
+**Regina:** ini saya tetap nunggu jawaban dari anisa
+
+---
+
+## 2026-12-05 22:21 WIB
+
+**Regina:** Untuk enam poin tersebut, pendapatku:
+
+1. Setuju, `tariff_id` tidak boleh NULL. Mode manual hanya aktif jika material dan satuan sudah memiliki tarif master. Petugas hanya boleh mengubah nominal `unit_price`, sedangkan referensi `tariff_id` tetap dipertahankan.
+
+2. Setuju, harga manual maksimal 2 angka di belakang koma, mengikuti format `TARIFFS.price`.
+
+3. Setuju, tarif pembanding menggunakan tarif yang berlaku pada tanggal opname, yaitu `effective_from` paling baru yang tidak melewati `tanggal_opnam`.
+
+4. Setuju, mode manual hanya mengganti angka harga. Kategori, jenis pekerjaan, material, dan satuan tetap dipilih dari master.
+
+5. Menurutku alasan wajib diisi setiap kali `price_source = manual`, meskipun nominalnya sama dengan tarif master, supaya riwayat perubahan harga tetap bisa dipertanggungjawabkan.
+
+6. Setuju, data lama menggunakan `price_source = master` sebagai default, selama memang dapat dipastikan bahwa data tersebut berasal dari tarif master. Nilai snapshot `unit_price` dan `subtotal` historis jangan dihitung ulang atau diubah.
+
+Silakan susun rencana teknis berdasarkan keputusan ini. Untuk perubahan ERD, PRD, dan aturan bisnis, tetap kita ajukan untuk persetujuan tim sebelum implementasi. 
+
+---
+
+## 2026-12-05 22:24 WIB
+
+**Regina:** jalankan
+
+---
+
+## 2026-12-05 22:47 WIB
+
+**Regina:** faktor tebal sebenernya masuk ke perhitungan atau hanya jadi catatan saja? coba liat di master data
+
+---
+
+## 2026-12-05 22:50 WIB
+
+**Regina:** ini yang perlu saya tanyakan apa?
+
+---
+
+## 2026-12-05 22:56 WIB
+
+**Regina:** karna ketebalan hanya di jadikan keterangan hapus aja bagian "faktor tebal 1x"
+
+---
+
+## 2026-12-05 22:58 WIB
+
+**Regina:** maksud saya karna itu ga ada perhitungan di bagian awal tampilan itu di hapus aja
+
+---
+
+## 2026-12-05 22:59 WIB
+
+**Regina:** iya hapus aja tampilannya yang lain jangan di pegang atau di ubah
+
+---
+
+## 2026-12-05 23:01 WIB
+
+**Regina:** kalo ketebalan di ubah dengan sesuai isi yang ada di kolom "ketebalan pelat" bisa ga?
+
+---
+
+## 2026-12-05 23:04 WIB
+
+**Regina:** yang perlu di lakuakn:
+1. hapus di tampilan bagian "faktor tebal 1x"
+2. di bagian estimasi biaya ada bagian yang keluar dari tabelnya atau ga pas bagiannya
+
+---
+
+## 2026-12-05 23:10 WIB
+
+**Regina:** buatkan saja seperti di awal waktu sebelum harga di bikin input manual
+
+---
+
+## 2026-12-05 23:12 WIB
+
+**Regina:** hapus dulu yang di detail pekerjaan
+
+---
+
+## 2026-12-05 23:21 WIB
+
+**Regina:** kan ketebalan hanya jadi keterangan ya, bisa ga di estimasi biaya sama di final review angka yang di masukin dari angka yang di input tanpa perhitungan?
+
+---
+
+## 2026-12-05 23:24 WIB
+
+**Regina:** berarti ini tampilan aja kan ga ikut perhitungan?
+
+---
+
+## 2026-12-05 23:24 WIB
+
+**Regina:** di bagian mana aja yang ke ubah?
+
+---
+
+## 2026-12-05 23:27 WIB
+
+**Regina:** jalankan
+
+---

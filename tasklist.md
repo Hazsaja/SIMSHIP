@@ -28,7 +28,7 @@ Daftar pekerjaan dan status pengerjaan. Acuan persyaratan ada di `prd.md`, dan p
 | DB-07 | MATERIAL_SPECS | Anisa | Belum | |
 | DB-08 | TARIFFS | Anisa | Belum | |
 | DB-09 | OPNAMS | Regina | Selesai | Migrasi & model: `tanggal_opnam`, `catatan`, `total_biaya`, 7 konstanta status. `jenis_kapal` tersalin dari `SHIPS` saat simpan draft; `lokasi` & `adjustment_amount` di luar ERD (permintaan 2026-11-25). |
-| DB-10 | OPNAM_ITEMS | Regina | Selesai | `lokasi`, `faktor`, `ketebalan`, `kompleksitas`, `catatan_tambahan`; snapshot `unit_price`/`subtotal` diuji kebal terhadap perubahan tarif. |
+| DB-10 | OPNAM_ITEMS | Regina (delegasi implementasi kepada Anisa) | Selesai | Tim menyetujui 2026-12-06: `tariff_id` nullable dan snapshot nama kategori/jenis/material/satuan. Migration MySQL lokal berhasil; backup penuh (77,637 byte) berhasil dipulihkan pada schema sementara (25/25 tabel) sebelum migration. Database berisi 0 item lama saat migration, jadi tidak ada baris backfill. Suite 239/239 passed (1,252 assertions). |
 | DB-11 | OPNAM_ATTACHMENTS | Regina | Selesai | Migrasi & model: `keterangan`, `file_size` = `integer` (byte); terverifikasi via `db:table`. |
 | DB-12 | STATUS_HISTORIES | Hazel | Selesai | Pemilik tunggal diputuskan 2026-11-26; struktur tidak diubah, dipakai opnam dan tagihan. |
 | DB-13 | BILLINGS | Hazel | Selesai | Dibuat otomatis saat AD-08, nomor `BLG-{id}`. |
@@ -55,12 +55,12 @@ Urutan pengerjaan:
 | UC-U4 | Melihat Dashboard | Halvina | Belum | |
 | UC-U5 | Melihat dan Mengubah Profil | Halvina | Belum | Profil untuk ketiga role. |
 | PT-01 | Mencatat Opnam Pekerjaan | Regina | Selesai | Wizard 5 langkah; langkah 1 wajib kapal/tanggal/`lokasi` (2 dock tanpa placeholder); catatan tidak ditampilkan (kolom tetap); `jenis_kapal` tersalin dari `SHIPS`. |
-| PT-02 | Memilih Data Kapal | Regina | Selesai | Kapal wajib (BR-11); pemilik dan nomor lambung terisi otomatis. |
-| PT-03 | Menambahkan Detail Pekerjaan | Regina | Selesai | Item draft dapat ditambah, diubah, dan dihapus oleh pemiliknya; `unit_price` dicari ulang hanya bila material/satuan diubah (BR-35). |
+| PT-02 | Memilih Data Kapal | Regina | Selesai | Kapal wajib (BR-11); input gabungan: pilih master `SHIPS` (pemilik/lambung terisi otomatis) atau isi manual; kapal baru dibuat di `SHIPS` saat draft disimpan (keputusan Pemilik 2026-12-05). |
+| PT-03 | Menambahkan Detail Pekerjaan | Regina (delegasi implementasi kepada Anisa) | Selesai | Input master/manual transaction-only; snapshot tidak menulis master. `price_source`/alasan manual Regina dipertahankan; tanpa tarif memakai `tariff_id=NULL`. Create/edit, detail, review Admin, tagihan Direksi, riwayat, dan revisi service terintegrasi; suite 239/239 passed. |
 | PT-04 | Mengunggah Foto/Bukti Pekerjaan | Regina | Selesai | Upload per item via UID (`bukti[uid][]`); JPG/PNG/PDF ≤10 MB; format, ukuran, dan disk dari `config/opnam.php`. |
-| PT-05 | Melihat Perhitungan Biaya | Regina | Selesai | `subtotal = volume × unit_price × faktor`; ketebalan 1x, kompleksitas low 1,00x / medium 1,10x / high 1,15x; `total_biaya = Σsubtotal + adjustment_amount`; pembulatan 2 desimal; snapshot beku. |
+| PT-05 | Melihat Perhitungan Biaya | Regina (delegasi implementasi kepada Anisa) | Selesai | Perhitungan backend memakai `OpnamCostCalculator` untuk jalur master/manual, faktor tetap berlaku, serta total mencakup subtotal dan adjustment. Suite 239/239 passed (1,252 assertions). |
 | PT-06 | Menyimpan Draft Opnam | Regina | Selesai | Nomor `OPN-{tahun}-{3 digit}` via `OpnamNumberGenerator` dalam transaksi dengan kunci baris; status persis `draft`. |
-| PT-07 | Mengajukan Opnam untuk Review | Di luar tupoksi | Belum | Lihat `tupoksi.md` bagian 3 |
+| PT-07 | Mengajukan Opnam untuk Review | Regina | Selesai | Tombol Kirim untuk Review di wizard langkah 5 dan halaman edit draft; `POST petugas.opnams.submit` untuk draft tersimpan. Status `menunggu_review`, `submitted_at` terisi, riwayat ST-01 tercatat; 6 test baru lulus. |
 | PT-08 | Melihat Status Pengajuan | Regina | Selesai | Opname Saya: hanya opnam milik petugas login; pencarian, filter status/tanggal, paginasi (BR-27). |
 | PT-09 | Memperbaiki Opnam yang Dikembalikan | Di luar tupoksi | Belum | Lihat `tupoksi.md` bagian 3 |
 | PT-10 | Melihat Riwayat Aktivitas | Rifqy | Belum | Cakupan: seluruh aktivitas (PRD 3.3) |
@@ -104,7 +104,7 @@ Urutan pengerjaan:
 
 | ID | Transisi | Pemilik | Status | Catatan |
 |---|---|---|---|---|
-| ST-01 | Opnam: `draft` → `menunggu_review` | Di luar tupoksi | Belum | PT-07 |
+| ST-01 | Opnam: `draft` → `menunggu_review` | Regina | Selesai | PT-07; satu method `ajukan()` dipakai wizard dan draft tersimpan, `STATUS_HISTORIES` tercatat dengan `changed_by` Petugas. |
 | ST-02 | Opnam: `menunggu_review` → `perlu_revisi` | Hazel | Selesai | AD-09 |
 | ST-03 | Opnam: `menunggu_review` → `menunggu_approval_direksi` | Hazel | Selesai | AD-08 |
 | ST-04 | Opnam: `perlu_revisi` → `menunggu_review` | Di luar tupoksi | Belum | PT-09, sudah diputuskan |
@@ -117,7 +117,7 @@ Urutan pengerjaan:
 
 ## Catatan parkir
 
-- PT-07, PT-09, ST-01, ST-04 — alur pengajuan dan perbaikan opnam oleh Petugas belum masuk tugas siapa pun (`tupoksi.md` bagian 3). PT-08 sejak 2026-11-26 menjadi milik Regina.
+- PT-09, ST-04 — alur perbaikan opnam oleh Petugas belum masuk tugas siapa pun (`tupoksi.md` bagian 3). PT-08 sejak 2026-11-26 menjadi milik Regina; PT-07/ST-01 sejak 2026-12-06 menjadi milik Regina.
 - Menghitung ulang `unit_price`, `subtotal`, atau `total_biaya` dari tarif master setelah tersimpan (BR-10).
 - Tabel/middleware/policy milik anggota lain, serta field dari mockup (`contact person`, telepon, `Berlaku hingga`, kuantitas minimum, faktor tarif).
 
